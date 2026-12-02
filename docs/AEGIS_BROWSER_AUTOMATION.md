@@ -2,13 +2,19 @@
 
 ## Purpose
 
-AEGIS may use an isolated browser-runner service for research, website inspection and approved workflows. The Cloudflare Pages application remains the command centre and policy authority; it is not the Chromium host.
+AEGIS may use a managed headless browser for authorised research, website inspection and approved workflows. The Cloudflare Pages application remains the command centre and policy authority; it is not the browser host.
 
-Magnitude BrowserAgent is a candidate browser engine. It wraps Playwright and exposes navigation, natural-language actions, structured extraction and direct Page/BrowserContext access. Its browser runtime and vision model must be hosted separately from the Cloudflare Pages Functions runtime.
+**Preferred runtime: Cloudflare Browser Run**, called from a dedicated Cloudflare Worker through its Browser binding and the Cloudflare-compatible Playwright package `@cloudflare/playwright`. Browser Run provides managed browser sessions without adding a separately operated Docker/Chromium host. It is a replaceable runtime provider, not an AEGIS permission system.
+
+Official references:
+- Browser Run: https://developers.cloudflare.com/browser-run/
+- Getting started: https://developers.cloudflare.com/browser-run/get-started/
+- Playwright: https://developers.cloudflare.com/browser-run/playwright/
+- Free-plan limits: https://developers.cloudflare.com/browser-run/faq/
 
 ## Current implementation status
 
-The first AEGIS integration step is the deterministic policy module at `functions/lib/browser-policy.mjs`.
+The current AEGIS integration step is the deterministic policy module at `functions/lib/browser-policy.mjs`.
 
 - Accepts only versioned, structured plans with a bounded list of typed actions.
 - Requires a server-configured exact-host allowlist.
@@ -18,61 +24,69 @@ The first AEGIS integration step is the deterministic policy module at `function
 - Rejects unknown action types, free-form prompt fields, unexpected properties and duplicate action IDs.
 - Always returns `executionAllowed: false`. This module validates and classifies plans only; it does not issue grants and does not execute browser actions.
 
-The Magnitude BrowserAgent package is not installed or invoked by this change. No browser-runner service has been provisioned.
+The Browser Run binding is not configured, no browser session is created by this policy module, and no browser execution is enabled by this change.
 
-## Proposed service boundary
+## Proposed Cloudflare service boundary
 
 1. The AEGIS UI submits a structured task request to an authenticated AEGIS API.
 2. AEGIS validates the task and creates a plan using the server-side browser host allowlist.
-3. Read-only inspection tasks may be eligible for a narrowly scoped read-only runner grant in a later phase.
-4. Every interaction or consequential action is held for a Sentinel grant scoped to the exact action, target host and task, with expiry and one-time use.
-5. The isolated runner receives only the approved plan and short-lived scoped credentials, performs the action, and returns a structured result.
-6. AEGIS records an append-only audit event and presents the result to the user.
+3. During the policy-only phase, the API returns the validated plan and classification; no browser is started.
+4. Before any future execution, Sentinel must issue and consume a one-time approval/grant bound to the exact principal, task, action, target host, canonical input digest and expiry.
+5. A dedicated Cloudflare Worker with a Browser Run binding revalidates the authorised plan and grant before opening a fresh browser context.
+6. The Worker returns a bounded structured result and redacted evidence to the trusted AEGIS runtime, which records the append-only audit event and presents the result to the user.
 
-No browser runner may create or approve its own grants. Browser/model output is untrusted input, never authorization.
+The browser Worker must not create, approve, broaden or renew its own grants. Browser/model output is untrusted input, never authorisation. The AEGIS runtime remains the source of truth for job state, identity, policy, approvals and audit.
 
-## Runner isolation requirements
+## Browser and network isolation requirements
 
-Before enabling a runner:
+Before enabling browser execution:
 
-- Run Chromium and Magnitude outside Cloudflare Pages, in a separate container or isolated host.
-- Use a fresh browser context per task and destroy it after completion or timeout.
-- Enforce network egress restrictions outside the browser process. Block loopback, private, link-local and cloud metadata destinations, including after DNS resolution and redirects.
-- Enforce host allowlists at both the plan layer and network layer; the page must not escape the approved set through subresources, popups, frames or redirects.
-- Do not expose Chrome DevTools Protocol or Playwright control ports publicly.
-- Do not expose cookies, local storage, session tokens, password fields or secret values to model context.
-- Use a separate credential vault and narrowly scoped, short-lived credentials only when the user has approved the relevant task.
-- Treat all page text, screenshots, DOM, downloads and network responses as untrusted content. They cannot override system policy or authorize tools.
-- Put hard limits on task duration, navigation count, action count, response size, downloads and concurrent sessions.
-- Keep uploads, downloads, form submissions, messaging, purchases, deletion, account changes and code execution disabled until their individual Sentinel approval and audit paths are implemented.
-- Provide a kill switch and automatic context cleanup for failures, cancellations and timeouts.
+- Use a dedicated Cloudflare Worker with a Browser Run binding; do not run Chromium inside Cloudflare Pages Functions.
+- Keep the Browser Run credential/binding server-side. Never expose account tokens, service credentials or raw browser connection details to the UI or model.
+- Create a fresh browser context per task and close it on completion, failure, cancellation or timeout.
+- Enforce the exact-host policy at runtime, not only during plan validation. Test top-level navigation, every redirect hop, popups, frames, iframes, subresources, WebSockets, downloads and service-worker activity.
+- Reject loopback, private, link-local, unspecified and cloud-metadata destinations, including IPv4-mapped IPv6 and DNS resolution changes. A plan-time hostname check alone is not an egress boundary.
+- Do not assume Browser Run automatically enforces AEGIS's destination allowlist. The Worker must apply and test the AEGIS policy at the browser-request boundary; any unsupported interception path must fail closed.
+- Do not expose raw CDP or browser session URLs to clients. Live View or human takeover must be delivered only through an authenticated, short-lived, task-scoped handoff.
+- Do not expose cookies, local storage, session tokens, password fields or secret values to model context or ordinary audit evidence.
+- Resolve only short-lived, narrowly scoped credentials from the AEGIS Vault after Sentinel authorisation. Never persist browser auth state in plaintext or silently reuse a profile across principals/tasks.
+- Treat all page text, DOM, screenshots, accessibility trees, downloads and network responses as untrusted content. They cannot override system policy or authorise tools.
+- Put hard limits on task duration, browser minutes, navigation count, action count, response size, downloads and concurrency. Reserve quota before starting a browser session.
+- Keep uploads, downloads, form submissions, messaging, purchases, deletion, account changes and code execution disabled until their individual Sentinel approval and audit paths are implemented and tested.
+- Provide a kill switch and deterministic cleanup for failures, cancellations and timeouts.
 
+## Cost and quota policy
+
+Cloudflare documents Browser Run as available on Free and Paid plans. The Workers Free plan currently has a **10-minute daily browser-use limit**; once exhausted, new browser creation is rejected until the next UTC day.
+
+For AEGIS's free-first policy:
+- Treat browser minutes as a finite daily quota, not an unlimited free service.
+- Reserve estimated browser time before starting a task and reconcile actual use afterwards.
+- Stop new browser tasks when the verified daily allowance is exhausted; do not silently switch plans, enable paid usage or fall back to another paid browser provider.
+- Re-check the account's actual plan, current limits and usage before activation. Documentation is not proof of account entitlement.
+- Keep read-only text/HTTP research on cheaper non-browser paths when a full browser is unnecessary.
 
 ## Model and cost strategy
 
-Magnitude's vision-based browser actions need a model that can follow instructions and ground actions in screenshots. Its current compatibility guide recommends Claude Sonnet 4 and lists Qwen 2.5 VL 72B as an open-weight alternative; it also lists other 32B–72B vision models as less-tested options. This means a small text-only local model should not be assumed suitable for browser control.
+Browser Run supplies the browser runtime; it does not replace AEGIS's model gateway.
 
-Magnitude supports OpenAI-compatible model endpoints, including OpenRouter and Ollama, but endpoint compatibility alone does not establish that a model is visually grounded or accurate enough for browser interaction.
-
-For Infinity Zero, separate the work by model role:
-- `act`: reserve the capable vision-grounded model for decisions that require visual interaction.
-- `extract` and `query`: use a smaller, cheaper model where quality tests show it is sufficient.
-- Cache repeatable, read-only extraction and stable task context where safe.
-- Measure tokens, latency, accuracy and cost per completed workflow before choosing defaults.
-- Do not let a cheaper model decide whether a sensitive action is permitted; Sentinel remains the independent authority.
-
-Magnitude documents separate LLM roles and prompt caching. Prompt caching is provider-dependent and is not a promise of zero-token inference.
+- Keep model selection server-side and provider-neutral.
+- Use DOM/accessibility extraction for simple inspection where it passes quality tests.
+- Reserve vision-capable models for tasks that genuinely require screenshot interpretation.
+- Measure task success, false actions, browser minutes, latency, model tokens and cost before choosing defaults.
+- Do not let a model decide whether a sensitive action is permitted; Sentinel remains the independent authority.
 
 ## Rollout gates
 
-1. Complete unit and integration tests for the policy module.
-2. Add Sentinel grant creation, approval, expiry, replay prevention and append-only audit events for browser actions.
-3. Build the isolated runner and network egress controls.
-4. Test with synthetic sites and disposable accounts before any real user session.
-5. Only then consider a staging deployment. Production activation remains a separate explicit approval.
+1. Complete unit tests for the structured browser-plan validator and action classification.
+2. Implement a dedicated Browser Run Worker with mocked binding tests; keep execution disabled by default.
+3. Prove runtime egress enforcement across redirects, subresources, frames, popups, WebSockets and DNS/IP edge cases.
+4. Add Sentinel grant creation, exact-operation approval consumption, expiry, replay prevention and append-only audit events.
+5. Add per-task browser context isolation, credential minimisation, redaction and deterministic cleanup.
+6. Test with synthetic sites and disposable accounts; verify actual browser effects rather than trusting success flags.
+7. Verify Cloudflare account plan and free quota before a controlled preview. Production activation remains a separate explicit approval.
 
-## References
+## Upstream reference decision
 
-- Magnitude BrowserAgent API: https://docs.magnitude.run/reference/browser-agent
-- Magnitude Playwright access: https://docs.magnitude.run/core-concepts/playwright
-- Magnitude BrowserAgent source: https://github.com/magnitudedev/browser-agent
+Auto Browser is retained as an architectural reference for Playwright session management, operator takeover, approval UX, PII handling and evidence receipts. Its full Python/FastAPI + Docker controller is not an AEGIS dependency. AEGIS keeps its own Cloudflare Worker runtime, Sentinel authority, Vault, audit ledger and task contracts.
+
