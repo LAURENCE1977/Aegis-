@@ -579,59 +579,87 @@ AEGIS implements a native owner-scoped Project Spaces layer with append-only typ
 Build an AEGIS-owned metadata catalogue rather than importing a third-party MCP marketplace or executing directory entries directly. Each server remains an untrusted candidate until source provenance, exact licence, maintenance, dependencies, transport, auth, egress, action effects and approval requirements are reviewed. The initial catalogue is metadata-only and has no connect/install/execute surface. No external MCP server has been installed or connected by this implementation.
 
 
-## Owner repository sweep — 16 November 2026
+## Owner repository sweep — 2 December 2026 (refreshed)
 
-This is a read-only review of repositories visible under the AEGIS owner's GitHub account. It is not an installation or integration claim. Repository contents remain untrusted until individually pinned, licensed, reviewed and tested.
+This refresh supersedes the 16 November inventory for current repository membership and reuse decisions. It is a read-only assessment; no third-party repository has been merged, installed, executed or connected. The connected GitHub inventory currently exposes ten repositories under the owner account: nine public and one private.
 
-### Auto Browser — strongest browser-control reference
+### Core AEGIS repositories — preserve separation
 
-- Source: https://github.com/LAURENCE1977/auto-browser
-- Declared licence: MIT in the repository's `LICENSE`; retain the copyright and licence notice if any code is ever reused.
-- Relevant design: MCP-native Playwright browser controller, reusable authenticated sessions, operator takeover, explicit approvals, audit events, PII handling, signed Witness receipts, local-first deployment and provider-neutral OpenAI-compatible model adapters.
-- AEGIS decision: high-value architecture reference for a future isolated Browser capability. Reuse the concepts and contracts first; do not embed its controller or expose browser access through the current AG-UI tool loop.
-- Security qualification: its own published execution audit documents prior controls that reported success while effects did not occur, including screenshot redaction; its security policy also records a prior raw-CDP allowlist issue and unauthenticated Codespaces overlay. The maintainers state these findings were fixed in later releases. Before any reuse, pin a current commit, review the fixes and advisories, and independently test actual pixels, auth, approvals, network boundaries and audit receipts. Never rely on a green unit test or success flag alone.
-- Candidate outcome: `adapt` architecture only; defer implementation until AEGIS has a separately isolated browser worker, strict destination/egress policy, session isolation, human takeover and Sentinel-backed approval.
+- `LAURENCE1977/Aegis-` is the AEGIS INFINITY website/control-plane repository. It already contains Cloudflare Pages/Workers foundations, Forge repository inspection, immutable tree/blob pinning, owner-reviewed candidate records, provider/model adapters, Project Spaces, MCP Bridge, Sentinel primitives and durable plan-only orchestration.
+- Forge candidates begin unassessed and licence-review-required. GitHub metadata is only a hint; reuse/adapt/combine requires actual licence evidence and owner attestation. Inspected source is untrusted and is not executed.
+- The Sentinel-gated browser-plan work in draft PR #173 is a policy-only slice. It classifies structured actions and keeps `executionAllowed: false`; it does not provision a browser runner or enable browser execution.
+- `LAURENCE1977/aegis-sovereign-client` remains a separate Tauri 2 / Rust / React client. The Cloudflare control plane remains authoritative for identity, tenants, authorisation, memory, orchestration and audit. The client should consume versioned contracts and present approved operations; it should not absorb a second backend or browser runtime.
+- Decision: keep both core repositories separate. Share API contracts, task schemas and approval/audit semantics where required; do not merge one repository into the other.
 
-### OpenClaw — personal assistant and gateway architecture reference
+### Auto Browser — adapt selected concepts, do not merge the runtime
+
+- Owner copy: https://github.com/LAURENCE1977/auto-browser
+- Upstream: https://github.com/LvcidPsyche/auto-browser
+- Declared licence in the owner copy: MIT. Any future code reuse must preserve the upstream copyright and licence notices and be pinned to an exact upstream commit.
+- The owner copy's `main` was at `aa99c42bbb4e522f3d1e689ead1cf5407823aea4`. GitHub compare showed upstream `LvcidPsyche/auto-browser:main` was 474 commits ahead of that point, with the fork commit as the merge base. The latest upstream commit observed during this review was `a926bf37789867f994c163a158a23490bcd0a795` (30 November 2026). The owner copy is therefore not a safe current implementation baseline.
+- Upstream is a substantial Python/FastAPI + Node/Chromium + Docker Compose service with its own MCP gateway, session store, approvals, audit, credentials and runtime policies. Importing it wholesale would introduce a second control plane and a non-Cloudflare Docker runtime.
+- Upstream has published security advisories covering silent safety-control failures, raw-CDP exposure, unauthenticated Codespaces exposure, approval races and controller/browser-node hardening. Its current security policy lists fixes in later releases, but also explicitly documents that its host allowlist does not cover all iframe and subresource traffic. These are reasons to test actual browser effects and network boundaries independently, not to assume the project is unsafe or that a green test suite proves isolation.
+- Useful concepts to adapt: Playwright browser sessions, human takeover, approval queue UX, session lifecycle, PII-safe evidence handling, and independently verifiable receipts. Do not import its MCP server, controller, Docker Compose deployment, local audit store or permission authority into AEGIS.
+- Decision: `adapt` selected architecture patterns only; no repository merge into AEGIS INFINITY or Sovereign Client.
+
+### Cloudflare-native browser runtime — preferred AEGIS implementation path
+
+- Official documentation: https://developers.cloudflare.com/browser-run/
+- Cloudflare Browser Run (formerly Browser Rendering) supports browser sessions through Workers bindings and Playwright-compatible `@cloudflare/playwright`, plus live view, session recording and human-in-the-loop handoff.
+- Cloudflare documents Browser Run on Free and Paid plans. The Workers Free plan is limited to 10 minutes of browser use per day; exceeding that returns a daily-limit error until the next UTC day. Account entitlements and current usage must be checked before activation; do not enable a paid plan or accept overages without explicit approval.
+- Decision: use Browser Run as the first candidate browser runtime behind AEGIS-owned policy and Sentinel. Keep all browser navigation/action planning in AEGIS; enforce exact-host and redirect/subresource egress controls, per-session isolation, scoped credentials, approval consumption, redaction and durable audit in the AEGIS boundary. Browser Run is a runtime provider, not an authority.
+- No Browser Run binding, token, browser session, Cloudflare resource or deployment was created by this review.
+
+### OpenClaw — architecture reference only
 
 - Source: https://github.com/LAURENCE1977/openclaw
-- Declared licence: MIT; inspect `THIRD_PARTY_NOTICES.md` and individual dependency licences before any code reuse.
-- Relevant design: a trusted gateway separated from model/agent harnesses, replaceable hosted/local providers, channel adapters, memory and device companions.
-- AEGIS decision: useful architecture reference for cross-device voice/channel adapters and provider swapping. Preserve AEGIS's existing FastAPI/Cloudflare/Project Space/Sentinel boundaries; do not import a second gateway, scheduler, memory authority or tool permission system.
-- Security qualification: the upstream README explicitly warns that host tools run with host privileges unless sandboxing is configured. Study its security and sandboxing guidance, but require AEGIS-owned policy and isolated execution.
-- Candidate outcome: `adapt` architectural patterns; no wholesale runtime replacement.
+- Declared licence: MIT; inspect third-party notices and dependency licences before any future reuse.
+- Its trusted-gateway / replaceable-agent-harness / channel-adapter patterns are useful research. AEGIS already has its own provider-neutral gateway, Bridge, Project Spaces and governed agent runtime.
+- Decision: adapt architectural ideas only. Do not import a second gateway, scheduler, memory authority, channel runtime or tool-permission system.
 
-### G0DM0D3 — multi-model and local-provider UX reference
+### G0DM0D3 — product concepts only
 
 - Source: https://github.com/LAURENCE1977/G0DM0D3
-- Declared licence: AGPL-3.0.
-- Relevant design: OpenRouter/Venice/local OpenAI-compatible model selection, multi-model race/evaluation, local-only mode, export/import and provider configuration UX.
-- AEGIS decision: study feature behaviour and UX patterns only. Do not copy or link AGPL-covered code into the AEGIS codebase without an explicit licensing decision and compliance plan. A separately hosted AGPL service would still require a deliberate network-copyleft and source-distribution review.
-- Security qualification: the repository README states provider keys and chat history are held in browser storage, which is not a secure secret vault; optional telemetry can send raw prompts to an auxiliary classifier unless No-Log/Local-only is enabled. AEGIS must keep keys server-side and avoid that storage/telemetry model.
-- Candidate outcome: `adapt` product concepts only; retain AEGIS's server-side vault and provider registry.
+- Declared licence: AGPL-3.0. Its multi-model comparison and local-provider UX may inform future AEGIS design, but AGPL-covered code is not to be copied or linked into AEGIS without an explicit compliance decision.
+- The README describes browser-side key/history storage and optional telemetry; AEGIS must retain server-side vaulting, explicit privacy controls and its own provider registry.
+- Decision: no code merge.
 
-### 3D Website Builder — optional visual site-generation reference
+### 3D Website Builder — hold
 
 - Source: https://github.com/LAURENCE1977/3D-Website-Builder
-- Repository contains a React/Vite/Three.js portfolio builder with editor/preview and JSON export.
-- No repository README or licence file was found in the inspected root. The package manifest identifies a starter-style private project and older dependency versions.
-- AEGIS decision: potentially useful for an optional 3D portfolio/site template, not for the core website-generation pipeline. Hold all code reuse until the owner confirms the licence and the project is build/test verified. Do not add its React/Three.js dependency stack to the core PWA just for this optional feature.
-- Candidate outcome: `hold` pending licence, build and accessibility/performance review.
+- The inspected root contains a React/Vite/Three.js portfolio-builder package manifest, but no root README or licence file was found. Its older React/Three.js dependency stack is not a justified addition to the AEGIS core PWA.
+- Decision: no code reuse until licence, build, accessibility, performance and product need are independently established. Keep separate for any future optional 3D portfolio feature.
 
-### Charlie Automates Skills — workflow-pattern reference
+### Charlie Automates Skills — selective ideas, licence hold
 
 - Source: https://github.com/LAURENCE1977/charlieautomatesskills
-- README declares MIT and lists Claude Code skills including spec-driven planning, codebase mapping, resume-task, debugging, MCP research and integration testing; a separate root `LICENSE` file was not found in this review.
-- AEGIS decision: selectively adapt the workflow ideas into provider-neutral AEGIS-native procedures and test templates. Verify the licence and each skill's provenance before copying any prompt or file. Claude Code slash-command packaging is not itself an AEGIS runtime dependency.
-- Candidate outcome: `adapt` workflow patterns only, pending licence confirmation.
+- README lists 78 Claude Code skills and claims MIT, but no root `LICENSE` file was found in the inspected repository.
+- Spec-driven planning, codebase mapping, resume-work and integration-testing patterns may be useful, but Claude Code slash-command packaging is not an AEGIS dependency.
+- Decision: do not copy skill files until licence provenance and individual skill origins are verified. AEGIS-native workflow ideas may be written independently.
 
-### Other owner repositories
+### Remaining repositories — keep separate
 
-- `storie-audio-lab-3` is currently empty.
-- `storie-audio-lab-store-checker` currently exposes only a root `index.html` in the inspected tree; no package manifest or README was found.
-- `storied-gecko-09ca7c` currently exposes a root `index.html` and a GitHub Actions folder; no README or package manifest was found.
-- These three repositories have no confirmed AEGIS core contribution at this time; recheck if their contents change.
+- `storie-audio-lab-3`: repository is empty. No AEGIS contribution.
+- `storie-audio-lab-store-checker`: inspected root exposes an `index.html` React artifact; no README or package manifest was found. Keep separate.
+- `storied-gecko-09ca7c`: inspected root exposes an `index.html` React artifact and a GitHub Actions folder; no README or package manifest was found. Keep separate. Do not confuse this repository with the AEGIS control-plane repository.
+- `aegis-sovereign-client` is the private core client repository already described above, not an external candidate.
+
+### Final reuse decisions
+
+| Source | AEGIS INFINITY website | Sovereign Client | Decision |
+|---|---|---|---|
+| AEGIS `Aegis-` | Core | Shared contracts only | Keep as control plane |
+| AEGIS Sovereign Client | Shared contracts only | Core | Keep separate |
+| Auto Browser | Adapt selected browser concepts behind AEGIS policy | No runtime import | No wholesale merge |
+| Cloudflare Browser Run | Preferred browser-runtime candidate | Client may display approved task state | Integrate through AEGIS Worker/Sentinel boundary after tests |
+| OpenClaw | Architecture research only | None | No code merge |
+| G0DM0D3 | UX research only | None | No code merge; AGPL hold |
+| 3D Website Builder | Optional future design reference only | None | Licence hold |
+| Charlie Automates Skills | Independently authored workflow ideas only | None | Licence/provenance hold |
+| Storie repositories | None | None | Keep separate |
+
+No external repository currently meets the threshold for a wholesale merge into either core repository. The immediate engineering target is an AEGIS-native Cloudflare Browser Run adapter that reuses the existing Sentinel browser-plan boundary; browser execution must remain disabled until destination/egress enforcement, action-scoped approval, session isolation, evidence redaction and effect-level tests are verified.
 
 ### Ongoing intake rule
 
-At each substantive AEGIS build stage, refresh the owner's repository inventory and open pull requests, inspect relevant new commits/branches, compare candidate file revisions against current `main`, and check licence/security/maintenance before proposing reuse. Prefer small AEGIS-native adaptations over importing whole runtimes. Keep a candidate pinned to an immutable commit/tree SHA and record the evidence and decision. Never merge a stale stacked PR just because its old CI was green; rerun against current `main` and inspect actual effect-level behaviour.
+Refresh the ten-repository inventory and open pull requests before each substantive integration. Pin exact commits/tree SHAs, compare the candidate against current AEGIS `main`, inspect the actual licence and security advisories, and test effects rather than trusting declarations or success flags. Prefer small AEGIS-native adapters over importing whole runtimes. Never merge a stale stacked PR solely because an earlier CI run was green.
