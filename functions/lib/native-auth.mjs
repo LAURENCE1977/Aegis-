@@ -26,12 +26,12 @@ export async function sha256Hex(value) {
 const iso = ms => new Date(ms).toISOString();
 
 // Principal is always server-derived; callers cannot supply it.
-export async function createChallenge(db, now = Date.now()) {
+export async function createChallenge(db, now = Date.now(), purpose = "authenticate") {
   const id = crypto.randomUUID();
   const challenge = randomToken(32);
   await db.prepare(
-    "INSERT INTO native_auth_challenges (id, principal_id, challenge_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)"
-  ).bind(id, NATIVE_PRINCIPAL_ID, await sha256Hex(challenge), iso(now), iso(now + CHALLENGE_TTL_MS)).run();
+    "INSERT INTO native_auth_challenges (id, principal_id, challenge_hash, created_at, expires_at, purpose) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(id, NATIVE_PRINCIPAL_ID, await sha256Hex(challenge), iso(now), iso(now + CHALLENGE_TTL_MS), purpose).run();
 
   const { results } = await db.prepare(
     "SELECT id FROM native_passkey_credentials WHERE principal_id = ? AND revoked_at IS NULL ORDER BY created_at"
@@ -46,11 +46,11 @@ export async function createChallenge(db, now = Date.now()) {
 }
 
 // Atomically burns a live challenge; returns its row or null.
-export async function consumeChallenge(db, challengeId, now = Date.now()) {
+export async function consumeChallenge(db, challengeId, now = Date.now(), purpose = "authenticate") {
   if (typeof challengeId !== "string" || challengeId.length > 128) return null;
   return db.prepare(
-    "UPDATE native_auth_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND expires_at > ? RETURNING id, principal_id, challenge_hash"
-  ).bind(iso(now), challengeId, iso(now)).first();
+    "UPDATE native_auth_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND expires_at > ? AND purpose = ? RETURNING id, principal_id, challenge_hash"
+  ).bind(iso(now), challengeId, iso(now), purpose).first();
 }
 
 // Called only after passkey assertion verification succeeds (Milestone 2).
@@ -111,4 +111,21 @@ export async function advanceSignCount(db, credentialId, previous, next) {
     "UPDATE native_passkey_credentials SET sign_count = ? WHERE id = ? AND sign_count = ? AND revoked_at IS NULL RETURNING id"
   ).bind(next, credentialId, previous).first();
   return Boolean(row);
+}
+
+export const MAX_ACTIVE_CREDENTIALS = 5;
+
+export async function registerCredential(db, { credentialId, publicKey, label, signCount }, now = Date.now()) {
+  const { results } = await db.prepare(
+    "SELECT id FROM native_passkey_credentials WHERE principal_id = ? AND revoked_at IS NULL"
+  ).bind(NATIVE_PRINCIPAL_ID).all();
+  if (results.length >= MAX_ACTIVE_CREDENTIALS) return { ok: false, reason: "limit" };
+  try {
+    await db.prepare(
+      "INSERT INTO native_passkey_credentials (id, principal_id, public_key, sign_count, label, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(credentialId, NATIVE_PRINCIPAL_ID, publicKey, signCount, label, iso(now)).run();
+  } catch {
+    return { ok: false, reason: "duplicate" };
+  }
+  return { ok: true };
 }

@@ -1,3 +1,4 @@
+import { readBearerToken, verifyBearerToken } from "./native-auth.mjs";
 import {
   authConfigAvailable,
   isAuthorized,
@@ -12,7 +13,26 @@ export const jsonResponse = (body, status = 200) => new Response(JSON.stringify(
   },
 });
 
+const nativePrincipals = new WeakMap();
+
+// Server-derived principal for a request authorised by a native bearer token, else null.
+export function nativePrincipalFor(request) {
+  return nativePrincipals.get(request) ?? null;
+}
+
+const hasBearerCredential = request => readBearerToken(request) !== null;
+
 export async function authorizeOwner(request, env) {
+  // Bearer requests are authenticated by bearer alone; cookies are ignored for them.
+  if (hasBearerCredential(request)) {
+    if (!env?.AEGIS_DB || typeof env.AEGIS_DB.prepare !== "function") {
+      return jsonResponse({ error: "Authentication is not configured." }, 503);
+    }
+    const session = await verifyBearerToken(env.AEGIS_DB, readBearerToken(request));
+    if (!session) return jsonResponse({ error: "Authentication required." }, 401);
+    nativePrincipals.set(request, session.principalId);
+    return null;
+  }
   if (!authConfigAvailable(env)) {
     return jsonResponse({ error: "Authentication is not configured." }, 503);
   }
@@ -22,7 +42,9 @@ export async function authorizeOwner(request, env) {
   return null;
 }
 
+// Bearer requests carry no ambient browser credentials, so the same-origin (CSRF) rule does not apply.
 export function isOwnerWriteRequest(request) {
+  if (hasBearerCredential(request)) return true;
   return isSameOriginRequest(request);
 }
 
