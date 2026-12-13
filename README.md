@@ -35,6 +35,17 @@ Redeploy after adding or changing secrets. The browser session lasts 12 hours an
 
 If the login screen says security setup is unfinished, configure both secrets before using AEGIS.
 
+## Native desktop client authentication
+
+The desktop client signs in with a P-256 (ES256) passkey and then uses a short-lived bearer token (`Authorization: Bearer aegis_nat_…`, 10 minutes, revocable server-side) that is separate from the browser cookie session. Routes: `POST /api/native-auth/challenges`, `…/challenges/:id/verify`, `POST /api/native-auth/token`, `POST /api/native-auth/logout`, and cookie-only passkey enrolment at `POST /api/native-auth/passkeys/challenges` and `POST /api/native-auth/passkeys`.
+
+Required configuration (these are not secrets, but set them as Pages environment variables for the production environment; without them the verify and enrolment routes return 503):
+
+1. `AEGIS_WEBAUTHN_RP_ID` — the relying-party ID the client uses, for example your AEGIS domain.
+2. `AEGIS_WEBAUTHN_ORIGINS` — comma-separated list of exact allowed assertion origins (for example the desktop client's origin).
+
+The routes also need the existing `AEGIS_DB` D1 binding with `migrations/native-auth/` applied (`0001_native_auth.sql`, `0002_challenge_purpose.sql`). Apply them to production only as an explicit, owner-approved step, for example `npx wrangler d1 migrations apply <DB_NAME> --remote` against a config whose `migrations_dir` is `migrations/native-auth`.
+
 ## Forge and engineering intelligence
 
 Forge is being developed as a universal, safe transformation engine for repositories, MCP servers, APIs, SDKs, packages, frameworks and authorised application interfaces. Its first live adapter performs read-only public GitHub repository metadata discovery at authenticated `POST /api/forge/discover`.
