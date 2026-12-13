@@ -1,0 +1,99 @@
+// Native (desktop client) auth service. Bearer tokens are opaque, stored only as
+// SHA-256 hashes, and are deliberately independent of the browser cookie session.
+export const NATIVE_PRINCIPAL_ID = "owner";
+export const CHALLENGE_TTL_MS = 2 * 60 * 1000;
+export const CODE_TTL_MS = 60 * 1000;
+export const ACCESS_TOKEN_TTL_MS = 10 * 60 * 1000;
+export const BEARER_PREFIX = "aegis_nat_";
+
+const encoder = new TextEncoder();
+
+function toBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+export function randomToken(byteLength = 32) {
+  return toBase64Url(crypto.getRandomValues(new Uint8Array(byteLength)));
+}
+
+export async function sha256Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const iso = ms => new Date(ms).toISOString();
+
+// Principal is always server-derived; callers cannot supply it.
+export async function createChallenge(db, now = Date.now()) {
+  const id = crypto.randomUUID();
+  const challenge = randomToken(32);
+  await db.prepare(
+    "INSERT INTO native_auth_challenges (id, principal_id, challenge_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)"
+  ).bind(id, NATIVE_PRINCIPAL_ID, await sha256Hex(challenge), iso(now), iso(now + CHALLENGE_TTL_MS)).run();
+
+  const { results } = await db.prepare(
+    "SELECT id FROM native_passkey_credentials WHERE principal_id = ? AND revoked_at IS NULL ORDER BY created_at"
+  ).bind(NATIVE_PRINCIPAL_ID).all();
+
+  return {
+    challengeId: id,
+    challenge,
+    expiresAt: iso(now + CHALLENGE_TTL_MS),
+    allowCredentials: results.map(row => row.id),
+  };
+}
+
+// Atomically burns a live challenge; returns its row or null.
+export async function consumeChallenge(db, challengeId, now = Date.now()) {
+  if (typeof challengeId !== "string" || challengeId.length > 128) return null;
+  return db.prepare(
+    "UPDATE native_auth_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND expires_at > ? RETURNING id, principal_id, challenge_hash"
+  ).bind(iso(now), challengeId, iso(now)).first();
+}
+
+// Called only after passkey assertion verification succeeds (Milestone 2).
+export async function issueOneTimeCode(db, { challengeId, credentialId, principalId }, now = Date.now()) {
+  const code = randomToken(32);
+  await db.prepare(
+    "INSERT INTO native_auth_codes (code_hash, challenge_id, credential_id, principal_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(await sha256Hex(code), challengeId, credentialId, principalId, iso(now), iso(now + CODE_TTL_MS)).run();
+  return { code, expiresAt: iso(now + CODE_TTL_MS) };
+}
+
+export async function exchangeCodeForToken(db, code, now = Date.now()) {
+  if (typeof code !== "string" || code.length < 16 || code.length > 256) return null;
+  const row = await db.prepare(
+    "UPDATE native_auth_codes SET consumed_at = ? WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING credential_id, principal_id"
+  ).bind(iso(now), await sha256Hex(code), iso(now)).first();
+  if (!row) return null;
+
+  const token = BEARER_PREFIX + randomToken(32);
+  const id = crypto.randomUUID();
+  await db.prepare(
+    "INSERT INTO native_auth_sessions (id, token_hash, principal_id, credential_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(id, await sha256Hex(token), row.principal_id, row.credential_id, iso(now), iso(now + ACCESS_TOKEN_TTL_MS)).run();
+  return { accessToken: token, tokenType: "Bearer", expiresIn: ACCESS_TOKEN_TTL_MS / 1000, sessionId: id };
+}
+
+export function readBearerToken(request) {
+  const header = request.headers.get("Authorization") || "";
+  const match = /^Bearer (aegis_nat_[A-Za-z0-9_-]{20,128})$/.exec(header);
+  return match ? match[1] : null;
+}
+
+export async function verifyBearerToken(db, token, now = Date.now()) {
+  if (typeof token !== "string") return null;
+  const row = await db.prepare(
+    "SELECT id, principal_id, credential_id, expires_at FROM native_auth_sessions WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?"
+  ).bind(await sha256Hex(token), iso(now)).first();
+  return row ? { sessionId: row.id, principalId: row.principal_id, credentialId: row.credential_id, expiresAt: row.expires_at } : null;
+}
+
+export async function revokeSession(db, token, now = Date.now()) {
+  const row = await db.prepare(
+    "UPDATE native_auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL RETURNING id"
+  ).bind(iso(now), await sha256Hex(token)).first();
+  return Boolean(row);
+}
