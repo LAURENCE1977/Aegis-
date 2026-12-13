@@ -152,3 +152,47 @@ test('registration enforces the credential limit and rejects duplicate ids', asy
   for (let i = 2; i <= 5; i += 1) assert.equal(await register('credential-id-number-000' + i), 201);
   assert.equal(await register('credential-id-number-0006'), 409);
 });
+
+import { onRequestGet as memoryGet, onRequestPost as memoryPost } from '../functions/api/memory.js';
+import { onRequestGet as skillsGet } from '../functions/api/skills.js';
+import { onRequestPost as askPost } from '../functions/api/ask.js';
+
+class KV {
+  constructor() { this.map = new Map(); }
+  async get(key) { return this.map.get(key) ?? null; }
+  async put(key, value) { this.map.set(key, value); }
+  async delete(key) { this.map.delete(key); }
+}
+
+test('legacy direct-auth routes accept a native bearer without cookie or Origin, and reject bad tokens', async () => {
+  const d = db();
+  const env = { ...envFor(d), MEMORY: new KV() };
+  const { accessToken } = await bearerFor(d);
+  const auth = { Authorization: 'Bearer ' + accessToken };
+
+  assert.equal((await skillsGet({ request: req(auth, 'GET'), env })).status, 200);
+  const write = await memoryPost({ request: new Request('https://aegis.test/api/memory', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ note: 'hi' }) }), env });
+  assert.notEqual(write.status, 401);
+  assert.notEqual(write.status, 403);
+  const ask = await askPost({ request: new Request('https://aegis.test/api/ask', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{}' }), env });
+  assert.notEqual(ask.status, 401);
+  assert.notEqual(ask.status, 403);
+
+  await revokeSession(d, accessToken);
+  for (const route of [
+    () => skillsGet({ request: req(auth, 'GET'), env }),
+    () => memoryGet({ request: req(auth, 'GET'), env }),
+    () => askPost({ request: new Request('https://aegis.test/api/ask', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{}' }), env }),
+  ]) assert.equal((await route()).status, 401);
+  assert.equal((await skillsGet({ request: req({ Authorization: 'Bearer aegis_nat_' + 'Q'.repeat(43) }, 'GET'), env })).status, 401);
+});
+
+test('cookie sessions still need same-origin on writes and cannot be replaced by a forged bearer header', async () => {
+  const d = db();
+  const env = { ...envFor(d), MEMORY: new KV() };
+  const cookie = { Cookie: '__Host-aegis_session=' + await createSessionToken(SECRET) };
+  const noOrigin = await memoryPost({ request: new Request('https://aegis.test/api/memory', { method: 'POST', headers: { ...cookie, 'Content-Type': 'application/json' }, body: '{"note":"x"}' }), env });
+  assert.equal(noOrigin.status, 403);
+  const forged = await memoryPost({ request: new Request('https://aegis.test/api/memory', { method: 'POST', headers: { ...cookie, Authorization: 'Bearer aegis_nat_' + 'Q'.repeat(43), 'Content-Type': 'application/json' }, body: '{"note":"x"}' }), env });
+  assert.equal(forged.status, 401);
+});

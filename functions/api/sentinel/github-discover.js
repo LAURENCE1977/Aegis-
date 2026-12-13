@@ -1,5 +1,5 @@
-import { authConfigAvailable, isAuthorized, isSameOriginRequest } from '../../lib/auth.mjs';
-import { jsonResponse, readJsonRequest } from '../../lib/owner-api.mjs';
+import { authConfigAvailable } from '../../lib/auth.mjs';
+import { isOwnerAuthorized, isOwnerWriteRequest, jsonResponse, readJsonRequest } from '../../lib/owner-api.mjs';
 import { getCapabilityManifest } from '../../lib/capability-registry.mjs';
 import { parseGitHubRepositoryUrl } from '../../lib/github-discovery.mjs';
 import { runSentinelInvocation } from '../../lib/sentinel.mjs';
@@ -28,10 +28,10 @@ export async function onRequestPost({ request, env, fetchImpl = fetch }) {
   if (!authConfigAvailable(env)) {
     return jsonResponse({ error: 'Authentication is not configured.' }, 503);
   }
-  if (!(await isAuthorized(request, env))) {
+  if (!(await isOwnerAuthorized(request, env))) {
     return jsonResponse({ error: 'Authentication required.' }, 401);
   }
-  if (!isSameOriginRequest(request)) {
+  if (!isOwnerWriteRequest(request)) {
     return jsonResponse({ error: 'Cross-origin request rejected.' }, 403);
   }
   if (!env.AEGIS_DB || typeof env.AEGIS_DB.prepare !== 'function') {

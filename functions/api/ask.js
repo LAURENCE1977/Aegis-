@@ -1,4 +1,5 @@
-import { authConfigAvailable, isAuthorized, isSameOriginRequest } from "../lib/auth.mjs";
+import { authConfigAvailable } from "../lib/auth.mjs";
+import { isOwnerAuthorized, isOwnerWriteRequest } from "../lib/owner-api.mjs";
 import { buildSkillContext } from "../lib/skills.mjs";
 import { createMemoryRepository } from "../lib/memory-substrate.mjs";
 import { listWorkspaceEvents } from "../lib/project-spaces.mjs";
@@ -15,8 +16,8 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
 export async function onRequestPost(context) {
   const { request, env } = context;
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  if (!(await isAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
-  if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
+  if (!(await isOwnerAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Invalid request origin." }, 403);
 
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: "Invalid request" }, 400); }

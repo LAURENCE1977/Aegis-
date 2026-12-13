@@ -22,15 +22,24 @@ export function nativePrincipalFor(request) {
 
 const hasBearerCredential = request => readBearerToken(request) !== null;
 
+// Boolean owner check for routes that build their own responses: native bearer when an
+// aegis_nat_ Authorization header is present (cookies ignored), otherwise the cookie session.
+export async function isOwnerAuthorized(request, env) {
+  if (!hasBearerCredential(request)) return isAuthorized(request, env);
+  if (!env?.AEGIS_DB || typeof env.AEGIS_DB.prepare !== "function") return false;
+  const session = await verifyBearerToken(env.AEGIS_DB, readBearerToken(request));
+  if (!session) return false;
+  nativePrincipals.set(request, session.principalId);
+  return true;
+}
+
 export async function authorizeOwner(request, env) {
   // Bearer requests are authenticated by bearer alone; cookies are ignored for them.
   if (hasBearerCredential(request)) {
     if (!env?.AEGIS_DB || typeof env.AEGIS_DB.prepare !== "function") {
       return jsonResponse({ error: "Authentication is not configured." }, 503);
     }
-    const session = await verifyBearerToken(env.AEGIS_DB, readBearerToken(request));
-    if (!session) return jsonResponse({ error: "Authentication required." }, 401);
-    nativePrincipals.set(request, session.principalId);
+    if (!(await isOwnerAuthorized(request, env))) return jsonResponse({ error: "Authentication required." }, 401);
     return null;
   }
   if (!authConfigAvailable(env)) {
