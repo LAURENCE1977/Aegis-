@@ -40,7 +40,7 @@ function rawToDer(raw) {
 
 async function setup(signCount = 5) {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync(new URL('../migrations/native-auth/0001_native_auth.sql', import.meta.url), 'utf8'));
+  for (const f of ['0001_native_auth.sql', '0002_challenge_purpose.sql']) sqlite.exec(readFileSync(new URL('../migrations/native-auth/' + f, import.meta.url), 'utf8'));
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
   sqlite.prepare("INSERT INTO native_passkey_credentials (id, principal_id, public_key, sign_count, label, created_at) VALUES ('cred-1','owner',?,?,'Laptop','2026-01-01T00:00:00.000Z')").run(b64u(spki), signCount);

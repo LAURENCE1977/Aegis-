@@ -12,7 +12,7 @@ import { isAuthorized } from '../functions/lib/auth.mjs';
 
 function d1() {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync(new URL('../migrations/native-auth/0001_native_auth.sql', import.meta.url), 'utf8'));
+  for (const f of ['0001_native_auth.sql', '0002_challenge_purpose.sql']) sqlite.exec(readFileSync(new URL('../migrations/native-auth/' + f, import.meta.url), 'utf8'));
   sqlite.exec("INSERT INTO native_passkey_credentials (id, principal_id, public_key, label, created_at) VALUES ('cred-1','owner','pk','Laptop','2026-01-01T00:00:00.000Z'), ('cred-2','owner','pk','Old','2026-01-01T00:00:00.000Z')");
   sqlite.exec("UPDATE native_passkey_credentials SET revoked_at = '2026-01-02T00:00:00.000Z' WHERE id = 'cred-2'");
   return {
