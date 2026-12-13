@@ -97,3 +97,18 @@ export async function revokeSession(db, token, now = Date.now()) {
   ).bind(iso(now), await sha256Hex(token)).first();
   return Boolean(row);
 }
+
+export async function loadActiveCredential(db, credentialId, principalId) {
+  if (typeof credentialId !== "string" || credentialId.length > 256) return null;
+  return db.prepare(
+    "SELECT id, principal_id, public_key, sign_count FROM native_passkey_credentials WHERE id = ? AND principal_id = ? AND revoked_at IS NULL"
+  ).bind(credentialId, principalId).first();
+}
+
+// Compare-and-set so a replayed assertion with the same counter cannot win twice.
+export async function advanceSignCount(db, credentialId, previous, next) {
+  const row = await db.prepare(
+    "UPDATE native_passkey_credentials SET sign_count = ? WHERE id = ? AND sign_count = ? AND revoked_at IS NULL RETURNING id"
+  ).bind(next, credentialId, previous).first();
+  return Boolean(row);
+}
