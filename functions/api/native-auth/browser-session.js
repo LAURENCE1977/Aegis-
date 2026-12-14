@@ -1,4 +1,4 @@
-import { authConfigAvailable, createSessionToken, isSameOriginRequest, sessionCookie } from "../../lib/auth.mjs";
+import { authConfigAvailable, createSessionToken, isSameOriginRequest, resolveSessionSecret, sessionCookie } from "../../lib/auth.mjs";
 import { jsonResponse, readJsonRequest } from "../../lib/owner-api.mjs";
 import { consumeOneTimeCode } from "../../lib/native-auth.mjs";
 
@@ -14,6 +14,6 @@ export async function onRequestPost({ request, env }) {
   if (!(await consumeOneTimeCode(env.AEGIS_DB, parsed.body?.code))) {
     return jsonResponse({ error: "Invalid or expired code." }, 401);
   }
-  const token = await createSessionToken(env.AEGIS_SESSION_SECRET);
+  const token = await createSessionToken(await resolveSessionSecret(env));
   return jsonResponse({ authenticated: true }, 200, { "Set-Cookie": sessionCookie(token) });
 }
