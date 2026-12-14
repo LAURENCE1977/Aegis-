@@ -1,4 +1,11 @@
-const WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct';
+const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+
+export function workersAiModel(env) {
+  const model = env && env.AEGIS_WORKERS_AI_MODEL;
+  return typeof model === 'string' && /^@cf\/[\w.\-]+\/[\w.\-]+$/.test(model.trim())
+    ? model.trim()
+    : DEFAULT_WORKERS_AI_MODEL;
+}
 const QWEN_REGIONS = new Set([
   'ap-southeast-1',
   'us-east-1',
@@ -182,7 +189,7 @@ export async function createModelStream({ env, messages, tools, fetchImpl = fetc
     if (!env.AI || typeof env.AI.run !== 'function') {
       throw new Error('Workers AI is not configured.');
     }
-    const stream = await env.AI.run(WORKERS_AI_MODEL, {
+    const stream = await env.AI.run(workersAiModel(env), {
       messages,
       max_tokens: MAX_OUTPUT_TOKENS,
       stream: true,
