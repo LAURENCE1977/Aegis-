@@ -28,7 +28,7 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       min-height: 100vh;
-      padding: max(1rem, env(safe-area-inset-top)) 1rem 1rem;
+      padding: max(1rem, env(safe-area-inset-top)) 1rem 2rem;
     }
     .container { max-width: 700px; margin: 0 auto; }
     header { text-align: center; margin-bottom: 2rem; position: relative; }
@@ -62,20 +62,37 @@
     button:disabled { opacity: 0.5; }
     .logout { position: absolute; right: 0; top: 0; padding: .45rem .7rem; font-size: .8rem; }
     .status { text-align: center; margin-top: 1rem; color: var(--muted); font-size: 0.8rem; }
-    .toolbar { display: flex; gap: .6rem; margin: 0 0 1rem; }
-    .toolbar button { flex: 1; padding: .7rem .9rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+    .toolbar button { flex: 1; min-width: 5rem; padding: .7rem .9rem; }
     .secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .project-context { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; color: var(--muted); font-size: .82rem; }
-    .project-context select { flex: 1; min-width: 0; padding: .65rem; border-radius: .7rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; }
+    .project-context { display: flex; align-items: center; gap: .6rem; margin-bottom: .8rem; color: var(--muted); font-size: .82rem; }
+    .project-context select { min-width: 0; flex: 1; padding: .65rem; border-radius: .65rem; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; }
     .memory-panel { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
     .memory-panel h2 { font-size: 1.05rem; margin-bottom: .4rem; }
     .memory-help { color: var(--muted); font-size: .82rem; line-height: 1.45; margin-bottom: .8rem; }
     .memory-form { display: grid; gap: .6rem; margin-bottom: 1rem; }
-    .memory-form select, .memory-form textarea {
+    .memory-form input, .memory-form select, .memory-form textarea {
       width: 100%; padding: .75rem; border-radius: .7rem; border: 1px solid var(--border);
       background: var(--bg); color: var(--text); font: inherit;
     }
     .memory-form textarea { min-height: 5rem; resize: vertical; }
+    .row-form { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    .row-form input { background: var(--bg); }
+    .list-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-top: 1px solid var(--border); padding: .8rem 0; }
+    .list-item-body { min-width: 0; flex: 1; }
+    .list-item-title { font-size: .95rem; overflow-wrap: anywhere; }
+    .done-text { text-decoration: line-through; color: var(--muted); }
+    .list-item-sub { color: var(--muted); font-size: .8rem; margin-top: .25rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .item-actions { display: flex; gap: .45rem; flex-shrink: 0; }
+    .item-actions button { padding: .5rem .7rem; font-size: .78rem; }
+    .chat-footer {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+      margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: .8rem;
+    }
+    .chat-footer .status { margin-top: 0; text-align: left; }
+    .chat-footer-actions { display: flex; gap: .45rem; }
+    .chat-footer button { padding: .5rem .75rem; font-size: .78rem; }
     .memory-item { border-top: 1px solid var(--border); padding: .9rem 0; }
     .memory-item p { line-height: 1.45; overflow-wrap: anywhere; }
     .memory-meta { color: var(--muted); font-size: .75rem; margin: .35rem 0 .6rem; }
@@ -91,10 +108,6 @@
     .workspace-detail { border-top: 1px solid var(--border); margin-top: .75rem; padding-top: .75rem; }
     .workspace-detail textarea { width: 100%; min-height: 4rem; padding: .7rem; border-radius: .6rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; }
     .forge-preview { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 55vh; padding: .9rem; border-radius: .7rem; border: 1px solid var(--border); background: #05070b; color: var(--text); font: .78rem/1.5 ui-monospace, SFMono-Regular, monospace; }
-    .toolbar { flex-wrap: wrap; }
-    .toolbar button { min-width: 5rem; }
-    .project-context { display: flex; align-items: center; gap: .6rem; margin-bottom: .8rem; color: var(--muted); font-size: .82rem; }
-    .project-context select { min-width: 0; flex: 1; padding: .65rem; border-radius: .65rem; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; }
     @media (max-width: 420px) {
       .logout { position: static; margin-top: .75rem; }
       .input-area button { padding-inline: 1rem; }
@@ -126,6 +139,9 @@
     <main id="appPanel" hidden>
       <div class="toolbar" role="tablist" aria-label="AEGIS Control Centre">
         <button class="secondary" id="chatTab" type="button">Chat</button>
+        <button class="secondary" id="todoTab" type="button">To-Do</button>
+        <button class="secondary" id="notesTab" type="button">Notes</button>
+        <button class="secondary" id="scheduleTab" type="button">Schedule</button>
         <button class="secondary" id="workspaceTab" type="button">Projects</button>
         <button class="secondary" id="memoryTab" type="button">Memory</button>
         <button class="secondary" id="approvalTab" type="button">Approvals</button>
@@ -133,15 +149,47 @@
         <button class="secondary" id="securityTab" type="button">Security</button>
       </div>
       <section id="chatSection">
-      <label class="project-context" for="chatProjectSelect">Chat context
-        <select id="chatProjectSelect" aria-label="Project Space context"><option value="">Personal memory only</option></select>
-      </label>
-      <div class="chat-box" id="chatBox" aria-live="polite"></div>
-      <div class="input-area">
-        <input type="text" id="userInput" placeholder="Type your message…" autocomplete="off" />
-        <button id="sendBtn" type="button">Send</button>
-      </div>
-      <p class="status" id="status">Ready</p>
+        <label class="project-context" for="chatProjectSelect">Chat context
+          <select id="chatProjectSelect" aria-label="Project Space context"><option value="">Personal memory only</option></select>
+        </label>
+        <div class="chat-box" id="chatBox" aria-live="polite"></div>
+        <div class="input-area">
+          <input type="text" id="userInput" placeholder="Type your message…" autocomplete="off" />
+          <button id="sendBtn" type="button">Send</button>
+        </div>
+        <footer class="chat-footer" id="chatFooter">
+          <span class="status" id="status">Ready</span>
+          <div class="chat-footer-actions">
+            <button type="button" class="secondary" id="clearChatFooterBtn">Clear chat</button>
+            <button type="button" class="secondary" id="exportChatFooterBtn">Export chat</button>
+          </div>
+        </footer>
+      </section>
+      <section class="memory-panel" id="todoSection" hidden>
+        <h2>To-Do List</h2>
+        <form class="row-form" id="todoForm">
+          <input id="todoInput" maxlength="200" placeholder="Add a task…" required />
+          <button type="submit">Add</button>
+        </form>
+        <div id="todoList" aria-live="polite"></div>
+      </section>
+      <section class="memory-panel" id="notesSection" hidden>
+        <h2>Notes</h2>
+        <form class="memory-form" id="noteForm">
+          <input id="noteTitle" maxlength="120" placeholder="Note title" required />
+          <textarea id="noteBody" maxlength="4000" placeholder="Write your note…" required></textarea>
+          <button type="submit">Save note</button>
+        </form>
+        <div id="noteList" aria-live="polite"></div>
+      </section>
+      <section class="memory-panel" id="scheduleSection" hidden>
+        <h2>Daily Schedule</h2>
+        <form class="memory-form" id="scheduleForm">
+          <input id="scheduleTime" type="time" required />
+          <input id="scheduleTitle" maxlength="160" placeholder="What's planned?" required />
+          <button type="submit">Add item</button>
+        </form>
+        <div id="scheduleList" aria-live="polite"></div>
       </section>
       <section class="memory-panel" id="forgeSection" hidden>
         <h2>AEGIS Forge</h2>
@@ -229,6 +277,8 @@
     const userInput = document.getElementById('userInput');
     const sendBtn = document.getElementById('sendBtn');
     const status = document.getElementById('status');
+    const clearChatFooterBtn = document.getElementById('clearChatFooterBtn');
+    const exportChatFooterBtn = document.getElementById('exportChatFooterBtn');
     const loginPanel = document.getElementById('loginPanel');
     const loginForm = document.getElementById('loginForm');
     const loginPassword = document.getElementById('loginPassword');
@@ -240,11 +290,28 @@
     const appPanel = document.getElementById('appPanel');
     const logoutBtn = document.getElementById('logoutBtn');
     const chatTab = document.getElementById('chatTab');
+    const todoTab = document.getElementById('todoTab');
+    const notesTab = document.getElementById('notesTab');
+    const scheduleTab = document.getElementById('scheduleTab');
     const memoryTab = document.getElementById('memoryTab');
     const workspaceTab = document.getElementById('workspaceTab');
     const approvalTab = document.getElementById('approvalTab');
     const forgeTab = document.getElementById('forgeTab');
     const securityTab = document.getElementById('securityTab');
+    const todoSection = document.getElementById('todoSection');
+    const todoForm = document.getElementById('todoForm');
+    const todoInput = document.getElementById('todoInput');
+    const todoList = document.getElementById('todoList');
+    const notesSection = document.getElementById('notesSection');
+    const noteForm = document.getElementById('noteForm');
+    const noteTitle = document.getElementById('noteTitle');
+    const noteBody = document.getElementById('noteBody');
+    const noteList = document.getElementById('noteList');
+    const scheduleSection = document.getElementById('scheduleSection');
+    const scheduleForm = document.getElementById('scheduleForm');
+    const scheduleTime = document.getElementById('scheduleTime');
+    const scheduleTitle = document.getElementById('scheduleTitle');
+    const scheduleList = document.getElementById('scheduleList');
     const securitySection = document.getElementById('securitySection');
     const securityStatus = document.getElementById('securityStatus');
     const moduleList = document.getElementById('moduleList');
@@ -295,11 +362,29 @@
     const memoryList = document.getElementById('memoryList');
 
     const STORE_KEY = 'aegis_chat_v1';
+    const TODO_KEY = 'aegis_todos_v1';
+    const NOTES_KEY = 'aegis_notes_v1';
+    const SCHEDULE_KEY = 'aegis_schedule_v1';
     const MAX_SENT = 10;
     const MAX_SAVED = 40;
     let history = [];
     let busy = false;
     const threadId = 'aegis-' + crypto.randomUUID();
+
+    function readJson(key, fallback) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+        return parsed ?? fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function writeJson(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {}
+    }
 
     function loadHistory() {
       try {
@@ -328,14 +413,6 @@
       return div;
     }
 
-    function extractReply(data) {
-      if (data && typeof data.response === 'string') return data.response;
-      if (data && data.result && typeof data.result.response === 'string') return data.result.response;
-      if (data && typeof data.answer === 'string') return data.answer;
-      if (data && data.choices && data.choices[0] && data.choices[0].message) return data.choices[0].message.content;
-      return 'Sorry, I could not read the answer.';
-    }
-
     function showLogin(message) {
       appPanel.hidden = true;
       logoutBtn.hidden = true;
@@ -354,6 +431,9 @@
       logoutBtn.hidden = false;
       registerPasskeyBtn.hidden = !window.PublicKeyCredential;
       chatSection.hidden = false;
+      todoSection.hidden = true;
+      notesSection.hidden = true;
+      scheduleSection.hidden = true;
       memorySection.hidden = true;
       chatBox.replaceChildren();
       loadHistory();
@@ -509,6 +589,172 @@
       showLogin('You have signed out.');
     });
 
+    function renderTodos() {
+      const items = readJson(TODO_KEY, []);
+      todoList.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'memory-empty';
+        empty.textContent = 'No tasks yet.';
+        todoList.append(empty);
+        return;
+      }
+      items.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+
+        const body = document.createElement('div');
+        body.className = 'list-item-body';
+        const title = document.createElement('div');
+        title.className = 'list-item-title' + (item.done ? ' done-text' : '');
+        title.textContent = item.text;
+        body.append(title);
+
+        const actions = document.createElement('div');
+        actions.className = 'item-actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'secondary';
+        toggleBtn.textContent = item.done ? 'Undo' : 'Done';
+        toggleBtn.addEventListener('click', () => {
+          items[idx].done = !items[idx].done;
+          writeJson(TODO_KEY, items);
+          renderTodos();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'secondary';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          items.splice(idx, 1);
+          writeJson(TODO_KEY, items);
+          renderTodos();
+        });
+
+        actions.append(toggleBtn, delBtn);
+        row.append(body, actions);
+        todoList.append(row);
+      });
+    }
+
+    todoForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = todoInput.value.trim();
+      if (!text) return;
+      const items = readJson(TODO_KEY, []);
+      items.unshift({ id: crypto.randomUUID(), text, done: false });
+      writeJson(TODO_KEY, items);
+      todoInput.value = '';
+      renderTodos();
+    });
+
+    function renderNotes() {
+      const notes = readJson(NOTES_KEY, []);
+      noteList.replaceChildren();
+      if (!notes.length) {
+        const empty = document.createElement('p');
+        empty.className = 'memory-empty';
+        empty.textContent = 'No notes yet.';
+        noteList.append(empty);
+        return;
+      }
+      notes.forEach((note, idx) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+
+        const body = document.createElement('div');
+        body.className = 'list-item-body';
+        const title = document.createElement('div');
+        title.className = 'list-item-title';
+        title.textContent = note.title;
+        const text = document.createElement('div');
+        text.className = 'list-item-sub';
+        text.textContent = note.body;
+        body.append(title, text);
+
+        const actions = document.createElement('div');
+        actions.className = 'item-actions';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'secondary';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          notes.splice(idx, 1);
+          writeJson(NOTES_KEY, notes);
+          renderNotes();
+        });
+        actions.append(delBtn);
+
+        row.append(body, actions);
+        noteList.append(row);
+      });
+    }
+
+    noteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = noteTitle.value.trim();
+      const body = noteBody.value.trim();
+      if (!title || !body) return;
+      const notes = readJson(NOTES_KEY, []);
+      notes.unshift({ id: crypto.randomUUID(), title, body });
+      writeJson(NOTES_KEY, notes);
+      noteTitle.value = '';
+      noteBody.value = '';
+      renderNotes();
+    });
+
+    function renderSchedule() {
+      const entries = readJson(SCHEDULE_KEY, []).slice().sort((a, b) => a.time.localeCompare(b.time));
+      scheduleList.replaceChildren();
+      if (!entries.length) {
+        const empty = document.createElement('p');
+        empty.className = 'memory-empty';
+        empty.textContent = 'Nothing scheduled today.';
+        scheduleList.append(empty);
+        return;
+      }
+      entries.forEach((entry) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+
+        const body = document.createElement('div');
+        body.className = 'list-item-body';
+        const title = document.createElement('div');
+        title.className = 'list-item-title';
+        title.textContent = entry.time + ' — ' + entry.title;
+        body.append(title);
+
+        const actions = document.createElement('div');
+        actions.className = 'item-actions';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'secondary';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', () => {
+          const updated = readJson(SCHEDULE_KEY, []).filter(item => item.id !== entry.id);
+          writeJson(SCHEDULE_KEY, updated);
+          renderSchedule();
+        });
+        actions.append(delBtn);
+
+        row.append(body, actions);
+        scheduleList.append(row);
+      });
+    }
+
+    scheduleForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const time = scheduleTime.value;
+      const title = scheduleTitle.value.trim();
+      if (!time || !title) return;
+      const entries = readJson(SCHEDULE_KEY, []);
+      entries.push({ id: crypto.randomUUID(), time, title });
+      writeJson(SCHEDULE_KEY, entries);
+      scheduleTitle.value = '';
+      renderSchedule();
+    });
 
     async function memoryApi(path = '', options = {}) {
       const res = await fetch('/api/memories' + path, {
@@ -590,7 +836,6 @@
           : error.message;
       }
     }
-
 
     function showCorrectionForm(memory) {
       const existing = document.getElementById('correction-' + memory.id);
@@ -741,11 +986,17 @@
 
     function showPanel(panel) {
       chatSection.hidden = panel !== 'chat';
+      todoSection.hidden = panel !== 'todo';
+      notesSection.hidden = panel !== 'notes';
+      scheduleSection.hidden = panel !== 'schedule';
       workspaceSection.hidden = panel !== 'projects';
       memorySection.hidden = panel !== 'memory';
       approvalSection.hidden = panel !== 'approvals';
       forgeSection.hidden = panel !== 'forge';
       securitySection.hidden = panel !== 'security';
+      if (panel === 'todo') { renderTodos(); todoInput.focus(); }
+      if (panel === 'notes') { renderNotes(); noteTitle.focus(); }
+      if (panel === 'schedule') { renderSchedule(); scheduleTitle.focus(); }
       if (panel === 'forge') { forgeSourceUrl.focus(); loadForgeCandidates(); }
       if (panel === 'security') loadSecurityCentre();
       if (panel === 'chat') userInput.focus();
@@ -754,6 +1005,9 @@
       if (panel === 'approvals') loadApprovals();
     }
     chatTab.addEventListener('click', () => showPanel('chat'));
+    todoTab.addEventListener('click', () => showPanel('todo'));
+    notesTab.addEventListener('click', () => showPanel('notes'));
+    scheduleTab.addEventListener('click', () => showPanel('schedule'));
     workspaceTab.addEventListener('click', () => showPanel('projects'));
     memoryTab.addEventListener('click', () => showPanel('memory'));
     approvalTab.addEventListener('click', () => showPanel('approvals'));
@@ -902,829 +1156,4 @@
           const title = document.createElement('h3');
           title.textContent = grant.capabilityId + ' · ' + grant.status;
           const detail = document.createElement('p');
-          detail.textContent = grant.resourceId + ' · ' + grant.scopes.join(', ');
-          const expiry = document.createElement('p');
-          expiry.textContent = 'Expires ' + new Date(grant.expiresAt).toLocaleString() +
-            (grant.revokedAt ? ' · Revoked ' + new Date(grant.revokedAt).toLocaleString() : '');
-          card.append(title, detail, expiry);
-          if (grant.status === 'active') {
-            const revoke = document.createElement('button');
-            revoke.type = 'button';
-            revoke.className = 'secondary';
-            revoke.textContent = 'Revoke grant';
-            revoke.addEventListener('click', async () => {
-              revoke.disabled = true;
-              try {
-                await controlApi('/api/grants', {
-                  method: 'DELETE',
-                  body: JSON.stringify({ id: grant.id }),
-                });
-                await loadGrantManager();
-              } catch (error) {
-                grantStatus.textContent = error.message;
-                revoke.disabled = false;
-              }
-            });
-            card.append(revoke);
-          }
-          grantList.append(card);
-        });
-        if (!grantList.children.length) grantList.textContent = 'No grants have been created.';
-        grantStatus.textContent = data.total + ' grant record(s) · owner-only · exact-resource';
-      } catch (error) {
-        grantStatus.textContent = error.message.includes('503') || error.message.includes('not configured')
-          ? 'Grant management is not active yet. The capability D1 migrations and AEGIS_DB binding must be provisioned.'
-          : error.message;
-      }
-    }
-
-    invokeModuleCatalogueBtn.addEventListener('click', async () => {
-      invokeModuleCatalogueBtn.disabled = true;
-      sentinelInvokeOutput.hidden = true;
-      sentinelInvokeStatus.textContent = 'Checking grant and invoking through Sentinel…';
-      try {
-        const result = await controlApi('/api/sentinel/invoke', {
-          method: 'POST',
-          body: JSON.stringify({
-            capabilityId: 'aegis-module-catalogue',
-            actionId: 'list',
-            resourceId: 'aegis:modules',
-            input: {},
-          }),
-        });
-        sentinelInvokeOutput.textContent = JSON.stringify(result.output, null, 2);
-        sentinelInvokeOutput.hidden = false;
-        sentinelInvokeStatus.textContent = 'Success · invocation ' + result.invocationId +
-          ' · audited: ' + (result.auditRecorded ? 'yes' : 'no');
-      } catch (error) {
-        sentinelInvokeStatus.textContent = error.message;
-      } finally {
-        invokeModuleCatalogueBtn.disabled = false;
-      }
-    });
-
-    grantCapabilitySelect.addEventListener('change', populateGrantActions);
-    grantForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      const actionIds = [...grantActionSelect.selectedOptions].map(option => option.value);
-      if (!actionIds.length) {
-        grantStatus.textContent = 'Select at least one registered action.';
-        return;
-      }
-      let expiresAt;
-      try {
-        expiresAt = new Date(grantExpiresAt.value).toISOString();
-      } catch (error) {
-        grantStatus.textContent = 'Choose a valid grant expiry.';
-        return;
-      }
-      createGrantBtn.disabled = true;
-      grantStatus.textContent = 'Creating exact owner grant…';
-      try {
-        await controlApi('/api/grants', {
-          method: 'POST',
-          body: JSON.stringify({
-            capabilityId: grantCapabilitySelect.value,
-            actionIds,
-            resourceId: grantResourceId.value.trim(),
-            expiresAt,
-          }),
-        });
-        grantStatus.textContent = 'Grant created. It does not bypass any required human approval.';
-        await loadGrantManager();
-      } catch (error) {
-        grantStatus.textContent = error.message;
-      } finally {
-        createGrantBtn.disabled = false;
-      }
-    });
-
-    async function loadWorkspaces() {
-      workspaceStatus.textContent = 'Loading Project Spaces…';
-      workspaceList.replaceChildren();
-      try {
-        const data = await controlApi('/api/workspaces');
-        if (!Array.isArray(data.workspaces) || !data.workspaces.length) {
-          workspaceList.textContent = 'No Project Spaces yet. Create one above.';
-          workspaceList.className = 'memory-empty';
-        } else {
-          workspaceList.className = '';
-          data.workspaces.forEach(workspace => {
-            const card = document.createElement('article');
-            card.className = 'workspace-card';
-            card.id = 'workspace-' + workspace.id;
-            const nameNode = document.createElement('h3');
-            nameNode.textContent = workspace.name;
-            const descriptionNode = document.createElement('p');
-            descriptionNode.textContent = workspace.description || 'No description';
-            const metaNode = document.createElement('p');
-            metaNode.textContent = workspace.status + ' · Updated ' + new Date(workspace.updatedAt).toLocaleString();
-            const actions = document.createElement('div');
-            actions.className = 'workspace-actions';
-            const open = document.createElement('button');
-            open.type = 'button';
-            open.textContent = 'Open timeline';
-            open.addEventListener('click', () => openWorkspace(workspace.id, card));
-            const buildBrief = document.createElement('button');
-            buildBrief.type = 'button';
-            buildBrief.textContent = 'Build handover brief';
-            buildBrief.addEventListener('click', () => loadWorkspaceBrief(workspace.id, card));
-            actions.append(open, buildBrief);
-            card.append(nameNode, descriptionNode, metaNode, actions);
-            workspaceList.append(card);
-          });
-        }
-        workspaceStatus.textContent = data.total + ' Project Space(s) · owner-only';
-      } catch (error) {
-        workspaceStatus.textContent = error.message.includes('503') || error.message.includes('not configured')
-          ? 'Project Spaces are not active yet. The shared D1 database and AEGIS_DB binding must be provisioned.'
-          : error.message;
-      }
-    }
-
-    async function loadWorkspaceBrief(id, card) {
-      let panel = card.querySelector('.workspace-brief');
-      if (!panel) {
-        panel = document.createElement('section');
-        panel.className = 'workspace-detail workspace-brief';
-        const heading = document.createElement('h3');
-        heading.textContent = 'Agent handover brief';
-        const status = document.createElement('p');
-        status.className = 'memory-help';
-        const output = document.createElement('textarea');
-        output.readOnly = true;
-        output.rows = 10;
-        output.setAttribute('aria-label', 'Project Space handover brief JSON');
-        output.placeholder = 'The brief will appear here.';
-        const copy = document.createElement('button');
-        copy.type = 'button';
-        copy.textContent = 'Copy brief';
-        copy.addEventListener('click', async () => {
-          if (!output.value) return;
-          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-            output.focus();
-            output.select();
-            status.textContent = 'Select the brief above and copy it.';
-            return;
-          }
-          try {
-            await navigator.clipboard.writeText(output.value);
-            status.textContent = 'Handover brief copied. It contains only this Project Space and approved, non-restricted memories.';
-          } catch (error) {
-            output.focus();
-            output.select();
-            status.textContent = 'Clipboard access was unavailable. Select the brief above and copy it.';
-          }
-        });
-        panel.append(heading, status, output, copy);
-        card.append(panel);
-      }
-      const status = panel.querySelector('.memory-help');
-      const output = panel.querySelector('textarea');
-      status.textContent = 'Building a bounded brief from this Project Space…';
-      output.value = '';
-      try {
-        const data = await controlApi('/api/workspaces/' + encodeURIComponent(id) + '/brief?maxChars=6000');
-        const brief = data.brief;
-        output.value = JSON.stringify(brief, null, 2);
-        status.textContent = 'About ' + brief.budget.estimatedTokens + ' tokens · ' +
-          brief.memories.length + ' approved memory item(s) · ' +
-          brief.recentEvents.length + ' recent event(s)' +
-          (brief.budget.truncated ? ' · trimmed to fit the context budget' : '');
-      } catch (error) {
-        status.textContent = error.message;
-      }
-    }
-
-    async function openWorkspace(id, card) {
-      const prior = card.querySelector('.workspace-detail');
-      if (prior) { prior.remove(); return; }
-      try {
-        const timelineData = await controlApi('/api/workspaces/' + encodeURIComponent(id) + '/events');
-        const detail = document.createElement('div');
-        detail.className = 'workspace-detail';
-        const heading = document.createElement('h3');
-        heading.textContent = 'Project timeline';
-        const timeline = document.createElement('ol');
-        timeline.className = 'memory-history';
-        (timelineData.events || []).forEach(event => {
-          const entry = document.createElement('li');
-          const source = event.source === 'memory' ? 'Memory' : 'Project';
-          const when = event.occurredAt || event.createdAt;
-          entry.textContent = source + ' · ' + event.type + ' · ' +
-            (event.summary || (event.fromStatus ? event.fromStatus + ' → ' + event.toStatus : 'Lifecycle event')) +
-            ' · ' + new Date(when).toLocaleString();
-          timeline.append(entry);
-        });
-        if (!timeline.children.length) timeline.textContent = 'No timeline events yet.';
-        if (timelineData.memoryEventsAvailable === false) {
-          const note = document.createElement('p');
-          note.className = 'memory-help';
-          note.textContent = 'Memory lifecycle events are unavailable until the shared memory migration is applied.';
-          timeline.after(note);
-        }
-        const form = document.createElement('form');
-        form.className = 'memory-form';
-        const summary = document.createElement('input');
-        summary.maxLength = 240;
-        summary.placeholder = 'Note or decision title';
-        summary.required = true;
-        const content = document.createElement('textarea');
-        content.maxLength = 12000;
-        content.placeholder = 'Add a project note, decision or research finding';
-        content.required = true;
-        const save = document.createElement('button');
-        save.type = 'submit';
-        save.textContent = 'Add timeline entry';
-        form.append(summary, content, save);
-        form.addEventListener('submit', async event => {
-          event.preventDefault();
-          save.disabled = true;
-          try {
-            await controlApi('/api/workspaces/' + encodeURIComponent(id) + '/events', {
-              method: 'POST',
-              body: JSON.stringify({ type: 'note', summary: summary.value.trim(), content: content.value.trim() }),
-            });
-            await loadWorkspaces();
-          } catch (error) {
-            workspaceStatus.textContent = error.message;
-            save.disabled = false;
-          }
-        });
-        detail.append(heading, timeline, form);
-        card.append(detail);
-      } catch (error) { workspaceStatus.textContent = error.message; }
-    }
-
-    workspaceForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (!workspaceName.value.trim()) return;
-      createWorkspaceBtn.disabled = true;
-      workspaceStatus.textContent = 'Creating Project Space…';
-      try {
-        await controlApi('/api/workspaces', {
-          method: 'POST',
-          body: JSON.stringify({ name: workspaceName.value.trim(), description: workspaceDescription.value.trim() }),
-        });
-        workspaceName.value = '';
-        workspaceDescription.value = '';
-        await loadWorkspaces();
-        await loadChatProjects();
-      } catch (error) { workspaceStatus.textContent = error.message; }
-      finally { createWorkspaceBtn.disabled = false; }
-    });
-
-    let forgeRepository = null;
-
-    forgeSentinelDiscoverBtn.addEventListener('click', async () => {
-      const sourceUrl = forgeSourceUrl.value.trim();
-      if (!sourceUrl) {
-        forgeSentinelStatus.textContent = 'Enter a GitHub repository URL first.';
-        return;
-      }
-      forgeSentinelDiscoverBtn.disabled = true;
-      forgeSentinelStatus.textContent = 'Checking exact grant and public metadata through Sentinel…';
-      try {
-        const result = await controlApi('/api/sentinel/github-discover', {
-          method: 'POST',
-          body: JSON.stringify({ sourceUrl }),
-        });
-        const repo = result.repository;
-        forgeSentinelStatus.textContent = 'Sentinel verified ' + repo.fullName +
-          ' · ' + (repo.primaryLanguage || 'language unknown') +
-          ' · ' + (repo.licenseSpdx || 'licence unknown') +
-          ' · invocation ' + result.invocationId;
-      } catch (error) {
-        forgeSentinelStatus.textContent = error.message +
-          ' If no exact grant exists, create one for aegis-github-public-discovery / discover / github:public:OWNER/REPO in Security Centre.';
-      } finally {
-        forgeSentinelDiscoverBtn.disabled = false;
-      }
-    });
-
-    forgeForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      const sourceUrl = forgeSourceUrl.value.trim();
-      if (!sourceUrl) return;
-      forgeInspectBtn.disabled = true;
-      forgeStatus.textContent = 'Inspecting public repository…';
-      forgeFileList.replaceChildren();
-      forgeFilePreview.hidden = true;
-      forgePreviewTitle.hidden = true;
-      try {
-        const data = await controlApi('/api/forge/inspect', {
-          method: 'POST',
-          body: JSON.stringify({ sourceUrl }),
-        });
-        forgeRepository = data.repository;
-        const repo = forgeRepository;
-        const summary = document.createElement('p');
-        summary.className = 'memory-meta';
-        summary.textContent = repo.fullName + ' · ' + (repo.licenseSpdx || 'Licence not identified') +
-          ' · ' + (repo.primaryLanguage || 'Language unknown') +
-          (repo.archived ? ' · archived' : '') + (repo.truncated ? ' · tree truncated' : '');
-        forgeFileList.append(summary);
-        const saveCandidate = document.createElement('button');
-        saveCandidate.type = 'button';
-        saveCandidate.id = 'forgeSaveCandidateBtn';
-        saveCandidate.textContent = 'Save pinned source as candidate';
-        saveCandidate.addEventListener('click', saveForgeCandidate);
-        forgeFileList.append(saveCandidate);
-        (repo.files || []).forEach(file => {
-          const item = document.createElement('article');
-          item.className = 'workspace-card';
-          const path = document.createElement('p');
-          path.textContent = file.path + ' · ' + file.size + ' bytes';
-          const read = document.createElement('button');
-          read.type = 'button';
-          read.textContent = 'Read pinned source';
-          read.addEventListener('click', () => readForgeBlob(file));
-          item.append(path, read);
-          forgeFileList.append(item);
-        });
-        if (!repo.files?.length) forgeFileList.append(document.createTextNode('No supported text files were found.'));
-        forgeStatus.textContent = 'Inspected ' + repo.fullName + ' · ' + repo.files.length + ' bounded text file(s). Nothing is executed.';
-      } catch (error) {
-        forgeRepository = null;
-        forgeStatus.textContent = error.message;
-      } finally {
-        forgeInspectBtn.disabled = false;
-      }
-    });
-
-    async function loadForgeCandidates() {
-      forgeCandidateList.replaceChildren();
-      try {
-        const data = await controlApi('/api/forge/candidates');
-        if (!Array.isArray(data.candidates) || !data.candidates.length) {
-          forgeCandidateList.textContent = 'No saved source candidates yet.';
-          forgeCandidateList.className = 'memory-empty';
-          return;
-        }
-        forgeCandidateList.className = '';
-        data.candidates.forEach(candidate => {
-          const item = document.createElement('article');
-          item.className = 'workspace-card';
-          const candidateNode = document.createElement('h3');
-          candidateNode.textContent = candidate.metadata.fullName;
-          const detail = document.createElement('p');
-          detail.textContent = candidate.status + ' · ' + candidate.decision +
-            ' · licence ' + candidate.licence.identifier + ' (' + candidate.licence.review + ')';
-          const pin = document.createElement('p');
-          pin.textContent = 'Pinned tree ' + candidate.version.slice(0, 12);
-          item.append(candidateNode, detail, pin);
-          const reviewHistory = Array.isArray(candidate.metadata?.licenceReviewHistory)
-            ? candidate.metadata.licenceReviewHistory
-            : [];
-          const latestReview = reviewHistory.at(-1);
-          if (latestReview) {
-            const reviewSummary = document.createElement('p');
-            reviewSummary.textContent = 'Latest owner review: ' + latestReview.note +
-              (latestReview.evidenceUrl ? ' · evidence: ' + latestReview.evidenceUrl : '');
-            item.append(reviewSummary);
-          }
-          const historyButton = document.createElement('button');
-          historyButton.type = 'button';
-          historyButton.className = 'secondary';
-          historyButton.textContent = 'Review history';
-          historyButton.addEventListener('click', async () => {
-            const existing = item.querySelector('.candidate-history');
-            if (existing) { existing.remove(); return; }
-            const history = document.createElement('ol');
-            history.className = 'candidate-history memory-history';
-            const loading = document.createElement('li');
-            loading.textContent = 'Loading review history…';
-            history.append(loading);
-            item.append(history);
-            try {
-              const result = await controlApi('/api/forge/candidates/' + encodeURIComponent(candidate.id) + '/events');
-              history.replaceChildren();
-              (result.events || []).forEach(event => {
-                const entry = document.createElement('li');
-                entry.textContent = event.type + ' · ' +
-                  (event.fromStatus || 'new') + ' → ' + event.toStatus +
-                  ' · ' + (event.fromDecision || 'unassessed') + ' → ' + event.toDecision +
-                  ' · ' + new Date(event.occurredAt).toLocaleString();
-                history.append(entry);
-              });
-              if (!history.children.length) {
-                const empty = document.createElement('li');
-                empty.textContent = 'No review history recorded.';
-                history.append(empty);
-              }
-            } catch (error) {
-              history.textContent = error.message;
-            }
-          });
-          item.append(historyButton);
-          if (!['archived', 'rejected'].includes(candidate.status)) {
-            const reviewButton = document.createElement('button');
-            reviewButton.type = 'button';
-            reviewButton.textContent = 'Review candidate';
-            reviewButton.addEventListener('click', () => {
-              const existing = item.querySelector('.candidate-review');
-              if (existing) { existing.remove(); return; }
-              const candidateReviewForm = document.createElement('form');
-              candidateReviewForm.className = 'candidate-review memory-form';
-              const licenceSelect = document.createElement('select');
-              for (const value of ['review-required', 'verified', 'not-applicable']) {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = value;
-                licenceSelect.append(option);
-              }
-              licenceSelect.value = candidate.licence.review;
-              const licenceLabel = document.createElement('label');
-              licenceLabel.textContent = 'Licence review';
-              licenceLabel.append(licenceSelect);
-              const licenceEvidenceUrl = document.createElement('input');
-              licenceEvidenceUrl.type = 'url';
-              licenceEvidenceUrl.placeholder = 'HTTPS link to the actual licence file (required when verified)';
-              const evidenceLabel = document.createElement('label');
-              evidenceLabel.textContent = 'Licence evidence URL';
-              evidenceLabel.append(licenceEvidenceUrl);
-              const reviewNote = document.createElement('textarea');
-              reviewNote.maxLength = 500;
-              reviewNote.placeholder = 'Record what you checked and any licence/dependency obligations (at least 10 characters)';
-              reviewNote.required = true;
-              const reviewNoteLabel = document.createElement('label');
-              reviewNoteLabel.textContent = 'Review notes';
-              reviewNoteLabel.append(reviewNote);
-              const licenceConfirmed = document.createElement('input');
-              licenceConfirmed.type = 'checkbox';
-              licenceSelect.addEventListener('change', () => {
-                if (licenceSelect.value !== 'verified') licenceConfirmed.checked = false;
-              });
-              const confirmationLabel = document.createElement('label');
-              confirmationLabel.append(licenceConfirmed, document.createTextNode(' I checked the actual upstream licence and relevant dependency licences.'));
-              const decisionSelect = document.createElement('select');
-              for (const value of ['unassessed', 'reuse', 'adapt', 'rebuild', 'combine', 'reject']) {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = value;
-                decisionSelect.append(option);
-              }
-              decisionSelect.value = candidate.decision;
-              const statusSelect = document.createElement('select');
-              for (const value of ['inspected', 'assessed', 'approved', 'rejected', 'archived']) {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = value;
-                statusSelect.append(option);
-              }
-              statusSelect.value = candidate.status;
-              decisionSelect.addEventListener('change', () => {
-                if (decisionSelect.value === 'reject') statusSelect.value = 'rejected';
-              });
-              statusSelect.addEventListener('change', () => {
-                if (statusSelect.value === 'rejected') decisionSelect.value = 'reject';
-              });
-              const reviewStatus = document.createElement('p');
-              reviewStatus.className = 'status';
-              const saveReview = document.createElement('button');
-              saveReview.type = 'submit';
-              saveReview.textContent = 'Save review decision';
-              candidateReviewForm.append(licenceLabel, evidenceLabel, reviewNoteLabel, confirmationLabel, decisionSelect, statusSelect, reviewStatus, saveReview);
-              candidateReviewForm.addEventListener('submit', async event => {
-                event.preventDefault();
-                if (reviewNote.value.trim().length < 10) {
-                  reviewStatus.textContent = 'Add review notes of at least 10 characters.';
-                  return;
-                }
-                if (licenceSelect.value === 'verified' &&
-                    (!licenceConfirmed.checked || !licenceEvidenceUrl.value.trim())) {
-                  reviewStatus.textContent = 'A verified licence needs your attestation and a direct HTTPS link to the licence evidence.';
-                  return;
-                }
-                if (['reuse', 'adapt', 'combine'].includes(decisionSelect.value) && licenceSelect.value !== 'verified') {
-                  reviewStatus.textContent = 'Verify the licence before choosing reuse, adapt or combine.';
-                  return;
-                }
-                if (statusSelect.value === 'approved' && decisionSelect.value === 'unassessed') {
-                  reviewStatus.textContent = 'Choose an engineering decision before approval.';
-                  return;
-                }
-                saveReview.disabled = true;
-                try {
-                  await controlApi('/api/forge/candidates/' + encodeURIComponent(candidate.id), {
-                    method: 'PATCH',
-                    body: JSON.stringify({
-                      licenceReview: licenceSelect.value,
-                      decision: decisionSelect.value,
-                      status: statusSelect.value,
-                      licenceEvidenceUrl: licenceEvidenceUrl.value.trim() || null,
-                      reviewNote: reviewNote.value.trim(),
-                      licenceAttested: licenceConfirmed.checked,
-                      expectedUpdatedAt: candidate.updatedAt,
-                    }),
-                  });
-                  await loadForgeCandidates();
-                } catch (error) {
-                  reviewStatus.textContent = error.message;
-                  saveReview.disabled = false;
-                }
-              });
-              item.append(candidateReviewForm);
-            });
-            item.append(reviewButton);
-          }
-          forgeCandidateList.append(item);
-        });
-      } catch (error) {
-        forgeCandidateList.textContent = error.message.includes('not configured')
-          ? 'Candidate storage is not active yet. The shared D1 database and AEGIS_DB binding must be provisioned.'
-          : error.message;
-        forgeCandidateList.className = 'memory-empty';
-      }
-    }
-
-    async function saveForgeCandidate() {
-      if (!forgeRepository) return;
-      const button = document.getElementById('forgeSaveCandidateBtn');
-      if (button) button.disabled = true;
-      forgeStatus.textContent = 'Saving pinned source to the Forge library…';
-      try {
-        const result = await controlApi('/api/forge/candidates', {
-          method: 'POST',
-          body: JSON.stringify({ sourceUrl: forgeRepository.sourceUrl }),
-        });
-        forgeStatus.textContent = result.created
-          ? 'Candidate saved. Licence review is still required; no code was executed.'
-          : 'This exact source revision is already saved in Forge.';
-        await loadForgeCandidates();
-      } catch (error) {
-        forgeStatus.textContent = error.message;
-        if (button) button.disabled = false;
-      }
-    }
-
-    async function readForgeBlob(file) {
-      if (!forgeRepository || !file?.sha) return;
-      forgeStatus.textContent = 'Reading pinned blob ' + file.sha.slice(0, 8) + '…';
-      try {
-        const data = await controlApi('/api/forge/read', {
-          method: 'POST',
-          body: JSON.stringify({ sourceUrl: forgeRepository.sourceUrl, blobSha: file.sha }),
-        });
-        forgePreviewTitle.hidden = false;
-        forgePreviewTitle.textContent = file.path + ' · pinned ' + data.sha.slice(0, 8);
-        forgeFilePreview.hidden = false;
-        forgeFilePreview.textContent = data.content;
-        forgeStatus.textContent = 'Read-only source preview · ' + data.size + ' bytes. Treat repository content as untrusted. Nothing is executed.';
-      } catch (error) {
-        forgeStatus.textContent = error.message;
-      }
-    }
-
-    async function loadApprovals() {
-      approvalStatus.textContent = 'Loading approval inbox…';
-      approvalList.replaceChildren();
-      try {
-        const data = await controlApi('/api/approvals');
-        if (!Array.isArray(data.approvals) || !data.approvals.length) {
-          approvalList.textContent = 'No pending approvals.';
-          approvalList.className = 'memory-empty';
-        } else {
-          approvalList.className = '';
-          data.approvals.forEach(approval => {
-            const card = document.createElement('article');
-            card.className = 'approval-card';
-            const title = document.createElement('h3');
-            title.textContent = approval.operationSummary;
-            const detail = document.createElement('p');
-            detail.textContent = approval.capabilityId + ' · ' + approval.actionId + ' · ' + approval.resourceId;
-            const expiry = document.createElement('p');
-            expiry.textContent = (approval.expired ? 'Expired' : 'Expires') + ' · ' + new Date(approval.expiresAt).toLocaleString();
-            card.append(title, detail, expiry);
-            if (!approval.expired) {
-              const actions = document.createElement('div');
-              actions.className = 'approval-actions';
-              for (const decision of ['approved', 'denied']) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.textContent = decision === 'approved' ? 'Approve' : 'Deny';
-                button.addEventListener('click', async () => {
-                  button.disabled = true;
-                  try {
-                    await controlApi('/api/approvals', {
-                      method: 'POST',
-                      body: JSON.stringify({ id: approval.id, decision }),
-                    });
-                    await loadApprovals();
-                  } catch (error) {
-                    approvalStatus.textContent = error.message;
-                    button.disabled = false;
-                  }
-                });
-                actions.append(button);
-              }
-              card.append(actions);
-            }
-            approvalList.append(card);
-          });
-        }
-        approvalStatus.textContent = data.total + ' pending request(s) · decisions are recorded, not executed';
-      } catch (error) {
-        approvalStatus.textContent = error.message.includes('503') || error.message.includes('not configured')
-          ? 'Approval inbox is not active yet. The shared D1 database and AEGIS_DB binding must be provisioned.'
-          : error.message;
-      }
-    }
-
-    async function memoryCall(method, body) {
-      const res = await fetch('/api/memory', {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined
-      });
-      let data = {};
-      try { data = await res.json(); } catch (e) {}
-      if (res.status === 401) {
-        showLogin('Your session has expired. Sign in again.');
-        throw new Error('Session expired.');
-      }
-      if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
-      return data;
-    }
-
-    async function handleCommand(text) {
-      const lower = text.toLowerCase();
-
-      if (lower === '/memory') {
-        const data = await memoryCall('GET');
-        if (data.notes.length) {
-          addMessage('Here is what I remember:\n' + data.notes.map((n, i) => (i + 1) + '. ' + n).join('\n'));
-        } else {
-          addMessage('I have no saved notes yet. Type "remember that ..." to add one.');
-        }
-        return true;
-      }
-
-      const forget = text.match(/^\/forget(?:\s+(\d+))?$/i);
-      if (forget) {
-        if (forget[1]) {
-          await memoryCall('DELETE', { index: parseInt(forget[1], 10) });
-          addMessage('Done. I removed note ' + forget[1] + '.');
-        } else {
-          await memoryCall('DELETE');
-          addMessage('Done. I cleared all my saved notes.');
-        }
-        return true;
-      }
-
-      if (lower === '/clear') {
-        history = [];
-        saveHistory();
-        chatBox.innerHTML = '';
-        addMessage('Chat cleared. My saved notes are still here.');
-        return true;
-      }
-
-      const note = text.match(/^(?:please\s+)?remember\s+that\s+(.+)$/i) || text.match(/^remember:\s*(.+)$/i);
-      if (note) {
-        await memoryCall('POST', { note: note[1].trim() });
-        addMessage('Got it. I will remember: ' + note[1].trim());
-        return true;
-      }
-
-      return false;
-    }
-
-    async function readAgUiReply(response, onDelta = () => {}) {
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let reply = '';
-      let runStarted = false;
-      let runFinished = false;
-      let firstEvent = true;
-
-      function consumeFrame(frame) {
-        const line = frame.split(/\r?\n/).find(part => part.startsWith('data: '));
-        if (!line) return;
-        let event;
-        try { event = JSON.parse(line.slice(6)); }
-        catch (error) { throw new Error('The agent stream contained invalid event data.'); }
-        if (firstEvent && event.type !== 'RUN_STARTED' && event.type !== 'RUN_ERROR') {
-          throw new Error('The agent stream violated the AG-UI run lifecycle.');
-        }
-        if (firstEvent) firstEvent = false;
-        if (event.type === 'RUN_STARTED') runStarted = true;
-        if (event.type === 'TEXT_MESSAGE_CONTENT') {
-          if (typeof event.delta !== 'string') throw new Error('The agent stream contained invalid text.');
-          reply += event.delta;
-          onDelta(event.delta);
-        }
-        if (event.type === 'RUN_ERROR') throw new Error(event.message || 'The agent run failed.');
-        if (event.type === 'RUN_FINISHED') runFinished = true;
-      }
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          while (true) {
-            const match = /\r?\n\r?\n/.exec(buffer);
-            if (!match) break;
-            consumeFrame(buffer.slice(0, match.index));
-            buffer = buffer.slice(match.index + match[0].length);
-          }
-        }
-        buffer += decoder.decode();
-        if (buffer.trim()) consumeFrame(buffer);
-        if (!runStarted || !runFinished) throw new Error('The agent stream ended before the run completed.');
-        return reply;
-      } catch (error) {
-        try { await reader.cancel(error); } catch (cancelError) {}
-        throw error;
-      } finally {
-        try { reader.releaseLock(); } catch (error) {}
-      }
-    }
-
-    async function sendMessage() {
-      const text = userInput.value.trim();
-      if (!text || busy) return;
-
-      busy = true;
-      sendBtn.disabled = true;
-      addMessage(text, 'user');
-      userInput.value = '';
-      status.textContent = 'Thinking…';
-
-      try {
-        if (await handleCommand(text)) {
-          status.textContent = 'Ready';
-          return;
-        }
-
-        const messages = history.slice(-MAX_SENT).map(message => ({
-          id: 'message-' + crypto.randomUUID(),
-          role: message.role,
-          content: message.content.slice(0, 4000),
-        }));
-        messages.push({
-          id: 'message-' + crypto.randomUUID(),
-          role: 'user',
-          content: text.slice(0, 4000),
-        });
-        const res = await fetch('/api/ag-ui', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
-          body: JSON.stringify({
-            threadId,
-            runId: 'run-' + crypto.randomUUID(),
-            protocolVersion: '1.0',
-            messages,
-            tools: [],
-            context: [],
-            projectId: chatProjectSelect.value || undefined,
-          })
-        });
-        if (res.status === 401) {
-          showLogin('Your session has expired. Sign in again.');
-          return;
-        }
-        if (!res.ok) {
-          if ((res.headers.get('content-type') || '').includes('text/event-stream')) {
-            await readAgUiReply(res);
-            throw new Error('The agent run failed.');
-          }
-          let data = {};
-          try { data = await res.json(); } catch (error) {}
-          throw new Error(data.error || ('Error ' + res.status));
-        }
-        const assistantMessage = addMessage('', 'assistant');
-        const assistantText = assistantMessage.lastChild;
-        const reply = await readAgUiReply(res, delta => {
-          assistantText.textContent += delta;
-          chatBox.scrollTop = chatBox.scrollHeight;
-        });
-        history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
-        saveHistory();
-        status.textContent = 'Ready';
-      } catch (err) {
-        addMessage('Sorry, something went wrong: ' + err.message, 'assistant');
-        status.textContent = 'Error';
-      } finally {
-        busy = false;
-        sendBtn.disabled = false;
-        if (!loginPanel.hidden) return;
-        userInput.focus();
-      }
-    }
-
-    sendBtn.addEventListener('click', sendMessage);
-    userInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') { event.preventDefault(); sendMessage(); }
-    });
-
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('/service-worker.js').catch(() => {});
-    }
-
-    checkSession();
-  </script>
-</body>
-</html>
+          detail.textContent = grant.resourceId + ' · ' + grant
