@@ -101,3 +101,39 @@ test('bearer tokens are not accepted as browser sessions and parse strictly', as
   assert.equal(await isAuthorized(request, { AEGIS_PASSWORD: 'x'.repeat(12), AEGIS_SESSION_SECRET: 's'.repeat(32) }), false);
   assert.equal(readBearerToken(new Request('https://x', { headers: { Authorization: 'Bearer other' } })), null);
 });
+
+import { ensureNativeAuthSchema } from '../functions/lib/native-auth.mjs';
+
+function rawD1(sqlite) {
+  return {
+    prepare(sql) {
+      return {
+        values: [],
+        bind(...v) { this.values = v; return this; },
+        async run() { sqlite.prepare(sql).run(...this.values); return {}; },
+        async first() { return sqlite.prepare(sql).get(...this.values) ?? null; },
+        async all() { return { results: sqlite.prepare(sql).all(...this.values) }; },
+      };
+    },
+  };
+}
+
+test('schema is created automatically on an empty database and matches the migrations', async () => {
+  const fresh = new DatabaseSync(':memory:');
+  const db = rawD1(fresh);
+  const challenge = await createChallenge(db, now, 'register');
+  assert.ok(await consumeChallenge(db, challenge.challengeId, now, 'register'));
+  const migrated = new DatabaseSync(':memory:');
+  for (const f of ['0001_native_auth.sql', '0002_challenge_purpose.sql']) migrated.exec(readFileSync(new URL('../migrations/native-auth/' + f, import.meta.url), 'utf8'));
+  const cols = sqlite => sqlite.prepare("SELECT group_concat(name) c FROM pragma_table_info('native_auth_challenges')").get().c;
+  assert.equal(cols(fresh), cols(migrated));
+});
+
+test('a database with only migration 0001 is upgraded in place and re-running is harmless', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync(new URL('../migrations/native-auth/0001_native_auth.sql', import.meta.url), 'utf8'));
+  const db = rawD1(sqlite);
+  await ensureNativeAuthSchema(db);
+  await ensureNativeAuthSchema(db);
+  assert.ok(sqlite.prepare("SELECT 1 FROM pragma_table_info('native_auth_challenges') WHERE name = 'purpose'").get());
+});
