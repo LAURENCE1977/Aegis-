@@ -25,12 +25,31 @@ async function signingKey(secret) {
   );
 }
 
+const FALLBACK_LABEL = "aegis/session-signing/v1";
+const fallbackCache = new Map();
+
+const hasPassword = env => Boolean(env) && typeof env.AEGIS_PASSWORD === "string" && env.AEGIS_PASSWORD.length >= 12;
+const hasStrongSecret = env => Boolean(env) && typeof env.AEGIS_SESSION_SECRET === "string" && env.AEGIS_SESSION_SECRET.length >= 32;
+
+// A configured 32+ character secret is used as-is. Otherwise a 32-byte key is derived from
+// AEGIS_PASSWORD and a constant app label (PBKDF2, deterministic across isolates and deploys).
+export async function resolveSessionSecret(env) {
+  if (hasStrongSecret(env)) return env.AEGIS_SESSION_SECRET;
+  if (!hasPassword(env)) return null;
+  const password = env.AEGIS_PASSWORD;
+  if (!fallbackCache.has(password)) {
+    const base = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(FALLBACK_LABEL), iterations: 100000 },
+      base, 256
+    );
+    fallbackCache.set(password, toBase64Url(new Uint8Array(bits)));
+  }
+  return fallbackCache.get(password);
+}
+
 export function authConfigAvailable(env) {
-  return Boolean(
-    env &&
-    typeof env.AEGIS_PASSWORD === "string" && env.AEGIS_PASSWORD.length >= 12 &&
-    typeof env.AEGIS_SESSION_SECRET === "string" && env.AEGIS_SESSION_SECRET.length >= 32
-  );
+  return hasPassword(env);
 }
 
 export function constantTimeEqual(left, right) {
@@ -83,9 +102,10 @@ export function readSessionToken(request) {
 }
 
 export async function isAuthorized(request, env, now = Date.now()) {
-  if (!env || typeof env.AEGIS_SESSION_SECRET !== "string") return false;
+  const secret = await resolveSessionSecret(env);
+  if (!secret) return false;
   const token = readSessionToken(request);
-  return token ? verifySessionToken(token, env.AEGIS_SESSION_SECRET, now) : false;
+  return token ? verifySessionToken(token, secret, now) : false;
 }
 
 export function isSameOriginRequest(request) {
