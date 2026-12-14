@@ -8,6 +8,19 @@ import {
   clearSessionCookie,
 } from "../lib/auth.mjs";
 
+// Names only, never values, so a misconfigured deployment can see exactly what is wrong.
+function configProblems(env) {
+  const problems = [];
+  if (typeof env?.AEGIS_PASSWORD !== "string" || env.AEGIS_PASSWORD.length < 12) problems.push("AEGIS_PASSWORD (missing or under 12 characters)");
+  if (typeof env?.AEGIS_SESSION_SECRET !== "string" || env.AEGIS_SESSION_SECRET.length < 32) problems.push("AEGIS_SESSION_SECRET (missing or under 32 characters)");
+  return problems;
+}
+
+const notConfigured = env => json({
+  error: "Authentication is not configured. Set AEGIS_PASSWORD and AEGIS_SESSION_SECRET.",
+  problems: configProblems(env),
+}, 503);
+
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status,
   headers: {
@@ -19,14 +32,14 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 
 export async function onRequestGet({ request, env }) {
   if (!authConfigAvailable(env)) {
-    return json({ error: "Authentication is not configured. Set AEGIS_PASSWORD and AEGIS_SESSION_SECRET." }, 503);
+    return notConfigured(env);
   }
   return json({ authenticated: await isAuthorized(request, env) });
 }
 
 export async function onRequestPost({ request, env }) {
   if (!authConfigAvailable(env)) {
-    return json({ error: "Authentication is not configured. Set AEGIS_PASSWORD and AEGIS_SESSION_SECRET." }, 503);
+    return notConfigured(env);
   }
   if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
 

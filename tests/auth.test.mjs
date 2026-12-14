@@ -226,3 +226,11 @@ test('chat rejects cross-origin requests before invoking the model', async () =>
   assert.equal(response.status, 403);
   assert.equal(modelCalls, 0);
 });
+
+test('login 503 names the missing or short settings without leaking values', async () => {
+  const res = await loginGet({ request: new Request('https://x/api/login'), env: { AEGIS_PASSWORD: 'short', AEGIS_SESSION_SECRET: secret } });
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.deepEqual(body.problems, ['AEGIS_PASSWORD (missing or under 12 characters)']);
+  assert.ok(!JSON.stringify(body).includes('short') && !JSON.stringify(body).includes(secret));
+});
