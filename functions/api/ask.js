@@ -1,5 +1,6 @@
 import { authConfigAvailable } from "../lib/auth.mjs";
 import { isOwnerAuthorized, isOwnerWriteRequest } from "../lib/owner-api.mjs";
+import { workersAiModel } from "../lib/model-provider.mjs";
 import { buildSkillContext } from "../lib/skills.mjs";
 import { createMemoryRepository } from "../lib/memory-substrate.mjs";
 import { listWorkspaceEvents } from "../lib/project-spaces.mjs";
@@ -28,7 +29,7 @@ export async function onRequestPost(context) {
   const messages = await buildAskMessages(env, question, body.history);
 
   try {
-    const result = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
+    const result = await env.AI.run(workersAiModel(env), {
       messages,
       max_tokens: 1024
     });
