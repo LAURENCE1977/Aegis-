@@ -129,3 +129,11 @@ export async function registerCredential(db, { credentialId, publicKey, label, s
   }
   return { ok: true };
 }
+
+// Burns a one-time code without minting a bearer session (used for browser passkey sign-in).
+export async function consumeOneTimeCode(db, code, now = Date.now()) {
+  if (typeof code !== "string" || code.length < 16 || code.length > 256) return null;
+  return db.prepare(
+    "UPDATE native_auth_codes SET consumed_at = ? WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING principal_id"
+  ).bind(iso(now), await sha256Hex(code), iso(now)).first();
+}

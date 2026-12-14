@@ -41,7 +41,8 @@
     .login-panel h2 { font-size: 1.15rem; margin-bottom: .5rem; }
     .login-panel p { color: var(--muted); line-height: 1.5; margin-bottom: 1rem; }
     .login-panel input { width: 100%; margin-bottom: .75rem; }
-    .login-panel button { width: 100%; }
+    .login-panel button { width: 100%; margin-bottom: .5rem; }
+    .login-panel button.secondary { background: transparent; color: var(--muted); border: 1px solid var(--muted); }
     .chat-box {
       background: var(--card); border: 1px solid var(--border); border-radius: 1rem;
       padding: 1rem; margin-bottom: 1rem; height: 50vh; overflow-y: auto;
@@ -111,9 +112,11 @@
     <section class="login-panel" id="loginPanel" hidden>
       <h2>Welcome back</h2>
       <p>Sign in to access your private AEGIS workspace.</p>
+      <button id="passkeyBtn" type="button">Sign in with Passkey / Face / Fingerprint</button>
+      <p class="status">Or use your password</p>
       <form id="loginForm">
-        <input type="password" id="loginPassword" placeholder="Your AEGIS password" autocomplete="current-password" required minlength="12" />
-        <button id="loginBtn" type="submit">Sign in</button>
+        <input type="password" id="loginPassword" placeholder="Your AEGIS password" autocomplete="current-password" />
+        <button id="loginBtn" type="submit" class="secondary">Sign in with password</button>
       </form>
       <p class="status" id="loginStatus" role="status" aria-live="polite">Checking security settings…</p>
     </section>
@@ -228,6 +231,7 @@
     const loginForm = document.getElementById('loginForm');
     const loginPassword = document.getElementById('loginPassword');
     const loginBtn = document.getElementById('loginBtn');
+    const passkeyBtn = document.getElementById('passkeyBtn');
     const loginStatus = document.getElementById('loginStatus');
     const appPanel = document.getElementById('appPanel');
     const logoutBtn = document.getElementById('logoutBtn');
@@ -334,7 +338,8 @@
       loginPanel.hidden = false;
       loginStatus.textContent = message || 'Sign in to continue.';
       loginPassword.value = '';
-      loginPassword.focus();
+      loginBtn.disabled = false;
+      passkeyBtn.disabled = false;
     }
 
     function showApp() {
@@ -356,8 +361,7 @@
         const res = await fetch('/api/login', { cache: 'no-store' });
         const data = await res.json();
         if (res.status === 503) {
-          showLogin('Security setup is not finished. Add AEGIS_PASSWORD and AEGIS_SESSION_SECRET in your Cloudflare Pages secrets.');
-          loginBtn.disabled = true;
+          showLogin('The server reports sign-in is not configured for this environment. Try signing in; if it fails, check the password (12+ characters) and session secret (32+ characters) for this deployment and redeploy.');
           return;
         }
         if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
@@ -368,9 +372,57 @@
       }
     }
 
+    const b64uToBytes = (v) => Uint8Array.from(atob(v.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const bytesToB64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+
+    passkeyBtn.addEventListener('click', async () => {
+      if (!window.PublicKeyCredential || !navigator.credentials) {
+        loginStatus.textContent = 'This browser does not support passkeys. Use your password instead.';
+        return;
+      }
+      passkeyBtn.disabled = true;
+      loginStatus.textContent = 'Waiting for your passkey…';
+      try {
+        const post = async (url, body) => {
+          const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || ('Error ' + r.status));
+          return d;
+        };
+        const ch = await post('/api/native-auth/challenges', {});
+        if (!ch.allowCredentials.length) throw new Error('No passkey is registered yet. Sign in with your password first.');
+        const cred = await navigator.credentials.get({ publicKey: {
+          challenge: b64uToBytes(ch.challenge),
+          allowCredentials: ch.allowCredentials.map(id => ({ type: 'public-key', id: b64uToBytes(id) })),
+          userVerification: 'required',
+          timeout: 60000
+        } });
+        const r = cred.response;
+        const { code } = await post('/api/native-auth/challenges/' + encodeURIComponent(ch.challengeId) + '/verify', {
+          credentialId: bytesToB64u(cred.rawId),
+          assertion: {
+            challenge: ch.challenge,
+            clientDataJSON: bytesToB64u(r.clientDataJSON),
+            authenticatorData: bytesToB64u(r.authenticatorData),
+            signature: bytesToB64u(r.signature)
+          }
+        });
+        await post('/api/native-auth/browser-session', { code });
+        showApp();
+      } catch (err) {
+        loginStatus.textContent = err && err.name === 'NotAllowedError'
+          ? 'Passkey sign-in was cancelled or timed out.'
+          : (err.message || 'Passkey sign-in failed.');
+        passkeyBtn.disabled = false;
+      }
+    });
+
     loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!loginPassword.value) return;
+      if (loginPassword.value.length < 12) {
+        loginStatus.textContent = 'Enter your password (at least 12 characters), or use a passkey.';
+        return;
+      }
       loginBtn.disabled = true;
       loginStatus.textContent = 'Signing in…';
       try {

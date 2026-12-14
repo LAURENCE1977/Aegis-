@@ -140,3 +140,18 @@ test('token endpoint rejects replayed, invalid and malformed codes; logout ignor
   assert.equal((await tokenPost({ request: post({}), env })).status, 401);
   assert.equal((await logoutPost({ request: new Request('https://x', { method: 'POST' }), env })).status, 204);
 });
+
+import { onRequestPost as browserSessionPost } from '../functions/api/native-auth/browser-session.js';
+
+test('browser-session trades a verified one-time code for a cookie once, same-origin only', async () => {
+  const { env, pair } = await setup();
+  env.AEGIS_PASSWORD = 'p'.repeat(14); env.AEGIS_SESSION_SECRET = 's'.repeat(40);
+  const ch = await newChallenge(env);
+  const { code } = await (await verify(env, ch.challengeId, { credentialId: 'cred-1', assertion: await assertion(pair, ch.challenge) })).json();
+  const call = (c, origin = 'https://x') => browserSessionPost({ request: post({ code: c }, origin ? { Origin: origin } : {}), env });
+  assert.equal((await call(code, 'https://evil')).status, 403);
+  const ok = await call(code);
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get('Set-Cookie'), /^__Host-aegis_session=/);
+  assert.equal((await call(code)).status, 401);
+});
