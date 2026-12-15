@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS aegis_memories (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   expires_at TEXT,
-  supersedes_id TEXT,
   CHECK (updated_at >= created_at),
   CHECK (expires_at IS NULL OR expires_at > created_at)
 );
