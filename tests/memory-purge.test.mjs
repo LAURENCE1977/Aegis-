@@ -8,7 +8,7 @@ const secret = 'memory-purge-test-session-secret-with-enough-entropy';
 const env = { AEGIS_PASSWORD: 'test-password-long-enough', AEGIS_SESSION_SECRET: secret };
 
 function d1() {
-  return tenantD1({ extra: [['memory', ['0004_purge_keeps_audit.sql']]] });
+  return tenantD1();
 }
 
 async function request(db, path, method, body) {
