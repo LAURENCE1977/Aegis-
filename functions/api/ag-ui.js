@@ -1,4 +1,5 @@
-import { authConfigAvailable, resolveSessionPrincipal, isSameOriginRequest } from "../lib/auth.mjs";
+import { authConfigAvailable } from "../lib/auth.mjs";
+import { resolvePrincipal, isOwnerWriteRequest } from "../lib/owner-api.mjs";
 import { buildAskMessages } from "./ask.js";
 import { getWorkspace } from "../lib/project-spaces.mjs";
 import { createModelStream } from "../lib/model-provider.mjs";
@@ -33,9 +34,9 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const fetchImpl = context.fetchImpl || fetch;
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  const principal = await resolveSessionPrincipal(request, env);
+  const principal = await resolvePrincipal(request, env);
   if (!principal) return json({ error: "Authentication required." }, 401);
-  if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Invalid request origin." }, 403);
 
   let bodyText;
   try { bodyText = await readBoundedBody(request, MAX_BODY_BYTES); }

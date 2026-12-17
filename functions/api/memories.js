@@ -94,7 +94,7 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ error: "Project not found." }, 404);
     }
     const record = {
-      id: crypto.randomUUID(),
+      id: crypto.randomUUID().toLowerCase(),
       ownerId: principal.principalId,
       principalId: principal.principalId,
       tenantId: principal.tenantId,

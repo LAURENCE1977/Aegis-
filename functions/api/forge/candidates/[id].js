@@ -1,4 +1,5 @@
-import { authConfigAvailable, isAuthorized, isSameOriginRequest } from "../../../lib/auth.mjs";
+import { authConfigAvailable } from "../../../lib/auth.mjs";
+import { isOwnerAuthorized, isOwnerWriteRequest } from "../../../lib/owner-api.mjs";
 import { readBoundedText } from "../../../lib/request-body.mjs";
 import { ForgeCandidateConflictError, updateForgeCandidateReview } from "../../../lib/forge-candidates.mjs";
 
@@ -11,8 +12,8 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 
 export async function onRequestPatch({ request, env, params }) {
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  if (!(await isAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
-  if (!isSameOriginRequest(request)) return json({ error: "Cross-origin request rejected." }, 403);
+  if (!(await isOwnerAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Cross-origin request rejected." }, 403);
   if (!env.AEGIS_DB || typeof env.AEGIS_DB.prepare !== "function") {
     return json({ error: "Forge candidate storage is not configured." }, 503);
   }
