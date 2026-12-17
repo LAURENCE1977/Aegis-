@@ -1,4 +1,5 @@
-import { authConfigAvailable, isAuthorized, isSameOriginRequest } from "../lib/auth.mjs";
+import { authConfigAvailable } from "../lib/auth.mjs";
+import { isOwnerAuthorized, isOwnerWriteRequest } from "../lib/owner-api.mjs";
 
 const KEY = "notes";
 const MAX_NOTES = 50;
@@ -23,7 +24,7 @@ async function load(env) {
 
 async function authorize(request, env) {
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  if (!(await isAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
+  if (!(await isOwnerAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
   return null;
 }
 
@@ -37,7 +38,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   const denied = await authorize(request, env);
   if (denied) return denied;
-  if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Invalid request origin." }, 403);
   if (!env.MEMORY) return unavailable();
 
   let body;
@@ -60,7 +61,7 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestDelete({ request, env }) {
   const denied = await authorize(request, env);
   if (denied) return denied;
-  if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Invalid request origin." }, 403);
   if (!env.MEMORY) return unavailable();
 
   let body = {};

@@ -63,7 +63,7 @@ export async function onRequestPatch({ request, env, params }) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some((key) => !["status", "projectId"].includes(key)) ||
       !["accepted", "superseded", "retracted"].includes(body.status) ||
-      (body.projectId !== undefined && typeof body.projectId !== "string")) {
+      (body.projectId !== undefined && body.projectId !== null && typeof body.projectId !== "string")) {
     return jsonResponse({ error: "A valid memory lifecycle status is required." }, 400);
   }
   const projectId = parseProjectId(body.projectId ?? null);

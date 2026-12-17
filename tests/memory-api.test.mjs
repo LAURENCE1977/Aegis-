@@ -106,6 +106,22 @@ test('memory API rejects unauthenticated reads before touching D1', async()=>{
   assert.equal(response.status,401);
 });
 
+test('approving a global memory accepts the frontend null projectId', async()=>{
+  const db=new MemoryD1();
+  const created=await onRequestPost({
+    request:await request('/api/memories',{method:'POST',body:memoryInput}),
+    env:{...envBase,AEGIS_DB:db},
+  });
+  const {memory}=await created.json();
+  const reviewed=await memoryPatch({
+    request:await request('/api/memories/'+memory.id,{method:'PATCH',body:{status:'accepted',projectId:null}}),
+    env:{...envBase,AEGIS_DB:db},
+    params:{id:memory.id},
+  });
+  assert.equal(reviewed.status,200);
+  assert.equal((await reviewed.json()).memory.status,'accepted');
+});
+
 test('new memories enter candidate review and become searchable only after owner acceptance', async()=>{
   const db=new MemoryD1();
   const created=await onRequestPost({

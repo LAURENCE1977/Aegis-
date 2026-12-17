@@ -1,5 +1,7 @@
-import { authConfigAvailable, resolveSessionPrincipal, isSameOriginRequest } from "../lib/auth.mjs";
+import { authConfigAvailable } from "../lib/auth.mjs";
 import { signAssistantTurn, verifyAssistantTurn } from "../lib/ask-history.mjs";
+import { resolvePrincipal, isOwnerWriteRequest } from "../lib/owner-api.mjs";
+import { workersAiModel } from "../lib/model-provider.mjs";
 import { buildSkillContext } from "../lib/skills.mjs";
 import { createMemoryRepository } from "../lib/memory-substrate.mjs";
 import { listWorkspaceEvents } from "../lib/project-spaces.mjs";
@@ -16,9 +18,9 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
 export async function onRequestPost(context) {
   const { request, env } = context;
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  const principal = await resolveSessionPrincipal(request, env);
+  const principal = await resolvePrincipal(request, env);
   if (!principal) return json({ error: "Authentication required." }, 401);
-  if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Invalid request origin." }, 403);
 
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: "Invalid request" }, 400); }
@@ -61,7 +63,7 @@ export async function onRequestPost(context) {
     if (!scrubbed.ok) {
       return json({ error: "Prompt context could not be safely classified." }, 400);
     }
-    const result = await env.AI.run("@cf/meta/llama-3.3-70b-instruct", {
+    const result = await env.AI.run(workersAiModel(env), {
       messages: scrubbed.value,
       max_tokens: 1024
     });
