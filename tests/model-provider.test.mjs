@@ -16,7 +16,7 @@ test('Workers AI remains the default provider and preserves existing streaming c
     messages:[{role:'user',content:'hello'}],
   });
   assert.equal(result,stream);
-  assert.equal(call.model,'@cf/meta/llama-3.3-70b-instruct');
+  assert.equal(call.model,'@cf/meta/llama-3.3-70b-instruct-fp8-fast');
   assert.equal(call.options.stream,true);
 });
 

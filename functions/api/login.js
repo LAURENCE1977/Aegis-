@@ -17,6 +17,21 @@ const LOGIN_WINDOW_SECONDS = 15 * 60;
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCK_SECONDS = 15 * 60;
 
+// Names only, never values, so a misconfigured deployment can see exactly what is wrong.
+function configProblems(env) {
+  const problems = [];
+  if (typeof env?.AEGIS_SESSION_SECRET !== "string" || env.AEGIS_SESSION_SECRET.length < 32) problems.push("AEGIS_SESSION_SECRET (missing or under 32 characters)");
+  if (!sessionStoreAvailable(env)) problems.push("AEGIS_DB (D1 binding missing)");
+  const hasPassword = typeof env?.AEGIS_PASSWORD === "string" && env.AEGIS_PASSWORD.length >= 12;
+  if (!hasPassword && !sessionStoreAvailable(env)) problems.push("AEGIS_PASSWORD (missing or under 12 characters)");
+  return problems;
+}
+
+const notConfigured = env => json({
+  error: "Authentication is not configured. Set AEGIS_SESSION_SECRET (32+ characters) and bind AEGIS_DB.",
+  problems: configProblems(env),
+}, 503);
+
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status,
   headers: {
@@ -90,7 +105,7 @@ async function clearLoginAttempts(env, identityHash) {
 
 export async function onRequestGet({ request, env }) {
   if (!authConfigAvailable(env)) {
-    return json({ error: "Authentication is not configured. Set AEGIS_SESSION_SECRET and configure D1 or AEGIS_PASSWORD." }, 503);
+    return notConfigured(env);
   }
   return json({ authenticated: await isAuthorized(request, env) });
 }
@@ -98,7 +113,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   if (!isSameOriginRequest(request)) return json({ error: "Invalid request origin." }, 403);
   if (!authConfigAvailable(env)) {
-    return json({ error: "Authentication is not configured. Set AEGIS_SESSION_SECRET and configure D1 or AEGIS_PASSWORD." }, 503);
+    return notConfigured(env);
   }
 
   let body;

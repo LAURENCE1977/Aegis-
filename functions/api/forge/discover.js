@@ -1,4 +1,5 @@
-import { authConfigAvailable, isAuthorized, isSameOriginRequest } from "../../lib/auth.mjs";
+import { authConfigAvailable } from "../../lib/auth.mjs";
+import { isOwnerAuthorized, isOwnerWriteRequest } from "../../lib/owner-api.mjs";
 import { discoverGitHubRepository, GitHubSourceError } from "../../lib/github-discovery.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -13,10 +14,10 @@ export async function onRequestPost({ request, env, fetchImpl = fetch }) {
   if (!authConfigAvailable(env)) {
     return json({ error: "Authentication is not configured." }, 503);
   }
-  if (!(await isAuthorized(request, env))) {
+  if (!(await isOwnerAuthorized(request, env))) {
     return json({ error: "Authentication required." }, 401);
   }
-  if (!isSameOriginRequest(request)) {
+  if (!isOwnerWriteRequest(request)) {
     return json({ error: "Cross-origin request rejected." }, 403);
   }
 

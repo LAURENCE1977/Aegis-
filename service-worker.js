@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'aegis-shell-v1';
+const SHELL_CACHE = 'aegis-shell-v4';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icons/aegis.svg'];
 
 self.addEventListener('install', event => {

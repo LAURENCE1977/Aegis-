@@ -1,4 +1,5 @@
-import { authConfigAvailable, isAuthorized } from "../../../../lib/auth.mjs";
+import { authConfigAvailable } from "../../../../lib/auth.mjs";
+import { isOwnerAuthorized } from "../../../../lib/owner-api.mjs";
 import { listForgeCandidateEvents } from "../../../../lib/forge-candidates.mjs";
 
 const OWNER_ID = "owner";
@@ -9,7 +10,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 
 export async function onRequestGet({ request, env, params }) {
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  if (!(await isAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
+  if (!(await isOwnerAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
   if (!env.AEGIS_DB || typeof env.AEGIS_DB.prepare !== "function") {
     return json({ error: "Forge candidate storage is not configured." }, 503);
   }

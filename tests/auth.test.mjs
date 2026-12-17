@@ -6,6 +6,7 @@ import {
   readSessionToken,
   isAuthorized,
   resolveSessionPrincipal,
+  authConfigAvailable,
   sessionCookie,
 } from '../functions/lib/auth.mjs';
 import { onRequestGet as loginGet, onRequestPost as loginPost, onRequestDelete as loginDelete } from '../functions/api/login.js';
@@ -486,4 +487,23 @@ test('invitation lifecycle rejects expired and consumed tokens deterministically
  assert.equal(invitationState({expires_at:now-1,accepted_at:null},now),'expired');
  assert.equal(invitationState({expires_at:now+60,accepted_at:'2026-11-26T00:00:00.000Z'},now),'used');
  assert.equal(invitationState({expires_at:now+60,accepted_at:null},now),'active');
+});
+
+test('login 503 names the missing or short settings without leaking values', async () => {
+  const res = await loginGet({ request: new Request('https://x/api/login'), env: { AEGIS_PASSWORD: 'short', AEGIS_SESSION_SECRET: secret } });
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.deepEqual(body.problems, ['AEGIS_DB (D1 binding missing)', 'AEGIS_PASSWORD (missing or under 12 characters)']);
+  assert.ok(!JSON.stringify(body).includes('short') && !JSON.stringify(body).includes(secret));
+});
+
+test('session auth never derives a signing key from AEGIS_PASSWORD alone', async () => {
+  assert.equal(authConfigAvailable({ AEGIS_PASSWORD: 'p'.repeat(20) }), false);
+  assert.equal(authConfigAvailable({ AEGIS_PASSWORD: 'p'.repeat(20), AEGIS_SESSION_SECRET: 'short' }), false);
+  const res = await loginPost({
+    request: new Request('https://aegis.example/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://aegis.example' }, body: JSON.stringify({ password: 'p'.repeat(20) }) }),
+    env: { AEGIS_PASSWORD: 'p'.repeat(20) },
+  });
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get('Set-Cookie'), null);
 });

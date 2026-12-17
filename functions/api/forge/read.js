@@ -1,4 +1,5 @@
-import { authConfigAvailable, isAuthorized, isSameOriginRequest } from "../../lib/auth.mjs";
+import { authConfigAvailable } from "../../lib/auth.mjs";
+import { isOwnerAuthorized, isOwnerWriteRequest } from "../../lib/owner-api.mjs";
 import { readBoundedText } from "../../lib/request-body.mjs";
 import { readGitHubBlob, GitHubSourceError } from "../../lib/github-discovery.mjs";
 
@@ -10,8 +11,8 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 
 export async function onRequestPost({ request, env, fetchImpl = fetch }) {
   if (!authConfigAvailable(env)) return json({ error: "Authentication is not configured." }, 503);
-  if (!(await isAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
-  if (!isSameOriginRequest(request)) return json({ error: "Cross-origin request rejected." }, 403);
+  if (!(await isOwnerAuthorized(request, env))) return json({ error: "Authentication required." }, 401);
+  if (!isOwnerWriteRequest(request)) return json({ error: "Cross-origin request rejected." }, 403);
   if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) {
     return json({ error: "Content-Type must be application/json." }, 415);
   }

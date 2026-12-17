@@ -1,11 +1,11 @@
--- Assert the complete 0001-0018 chain on a fresh isolated local D1 database.
+-- Assert the complete 0001-0019 chain on a fresh isolated local D1 database.
 DROP TABLE IF EXISTS __aegis_migration_assertions;
 CREATE TABLE __aegis_migration_assertions (
   passed INTEGER NOT NULL CHECK (passed = 1)
 );
 INSERT INTO __aegis_migration_assertions (passed)
 SELECT
-  (SELECT COUNT(*) FROM d1_migrations) = 18
+  (SELECT COUNT(*) FROM d1_migrations) = 19
   AND NOT EXISTS (
     WITH expected(name) AS (VALUES
       ('capability_approvals'), ('capability_grants'), ('capability_connections'),
