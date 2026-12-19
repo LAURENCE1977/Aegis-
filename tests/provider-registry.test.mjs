@@ -77,3 +77,35 @@ test('fails closed for stale verification and malformed catalogue structure', ()
   }), []);
   assert.throws(() => validateProviderRegistry({ version: 1, providers: [] }), /providers/i);
 });
+
+test('zero-cost routing excludes missing prices, paid routes and exhausted providers', async () => {
+  const { planFreeRoute } = await import('../functions/lib/provider-registry.mjs');
+  const input = registry();
+  const [base] = input.providers;
+  const options = { task: 'chat', now: '2026-11-15T19:00:00.000Z',
+    estimatedInputTokens: 50, requestedOutputTokens: 50,
+    providerState: { 'provider-a': { enabled: true, remainingTokens: 100 } } };
+  assert.equal(planFreeRoute(input, options).modelId, 'model-a');
+  assert.throws(() => planFreeRoute(input, { ...options, providerState: undefined }));
+  options.providerState['provider-a'].remainingTokens = 99;
+  assert.throws(() => planFreeRoute(input, options));
+  options.providerState['provider-a'].remainingTokens = 100;
+  base.models[0].inputCost = 1;
+  assert.throws(() => planFreeRoute(input, options));
+  delete base.models[0].inputCost;
+  assert.throws(() => planFreeRoute(input, options));
+});
+
+test('route alternatives are explicit, zero-cost and deterministic across catalogue order', async () => {
+  const { planFreeRoute } = await import('../functions/lib/provider-registry.mjs');
+  const input = registry();
+  const [base] = input.providers;
+  const options = { task: 'chat', now: '2026-11-15T19:00:00.000Z',
+    estimatedInputTokens: 12, requestedOutputTokens: 5,
+    providerState: { 'provider-a': { enabled: true, remainingTokens: 100 } } };
+  base.models.push({ ...base.models[0], id: 'model-b' }, { ...base.models[0], id: 'paid', outputCost: 1 });
+  const route = planFreeRoute(input, options);
+  assert.deepEqual(route.alternatives, ['model-b']);
+  base.models.reverse();
+  assert.deepEqual(planFreeRoute(input, options), route);
+});

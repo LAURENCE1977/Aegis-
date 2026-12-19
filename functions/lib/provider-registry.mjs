@@ -1,3 +1,5 @@
+import { selectModelRoute } from './intelligence-engine.mjs';
+
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
 const TASKS = new Set(['simple', 'chat', 'coding', 'research', 'reasoning']);
 const PROVIDER_KEYS = new Set(['id', 'adapterId', 'displayName', 'status', 'termsUrl', 'verifiedAt', 'models']);
@@ -102,11 +104,20 @@ export function listEligibleModels(registry, { task, now, maxAgeMs = 86400000 } 
         contextTokens: model.contextTokens,
         maxOutputTokens: model.maxOutputTokens,
         tasks: [...model.tasks],
-        inputCost: model.inputCost ?? 0,
-        outputCost: model.outputCost ?? 0,
+        inputCost: model.inputCost,
+        outputCost: model.outputCost,
         verifiedAt: provider.verifiedAt,
       }));
     }
   }
   return result;
+}
+
+// Planning only. The caller must reserve quota before dispatching any route.
+export function planFreeRoute(registry, { task, now, estimatedInputTokens, requestedOutputTokens, providerState }) {
+  if (!providerState) throw new TypeError('Verified provider quota is required');
+  const models = listEligibleModels(registry, { task, now }).filter(model =>
+    model.inputCost === 0 && model.outputCost === 0 && Object.hasOwn(providerState, model.providerId));
+  if (!models.length) throw new Error('No verified zero-cost route');
+  return selectModelRoute({ models, task, estimatedInputTokens, requestedOutputTokens, providerState });
 }
