@@ -43,7 +43,7 @@ function buildAdapterMap(adapters) {
  * interpreted as adapter destinations. This function does not resolve vault
  * secrets or create a public endpoint.
  */
-export function createSentinelDependencies({ db, adapters, clock = Date.now } = {}) {
+export function createSentinelDependencies({ db, adapters, state = 'IDLE', clock = Date.now } = {}) {
   if (!db || typeof db.prepare !== 'function') {
     throw new TypeError('A D1-compatible database binding is required');
   }
@@ -58,6 +58,7 @@ export function createSentinelDependencies({ db, adapters, clock = Date.now } = 
   }
 
   return Object.freeze({
+    state,
     registryLookup: getCapabilityManifest,
     loadGrant: (binding) => loadCapabilityGrant(db, binding, currentTime()),
     loadConnection: (binding) => loadConnection(db, binding, currentTime()),

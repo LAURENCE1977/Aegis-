@@ -49,6 +49,14 @@ export async function runSentinelInvocation(request, dependencies = {}) {
     return { allowed: false, reasonCode: 'POLICY_CONTEXT_UNAVAILABLE' };
   }
 
+  // Only server composition supplies state. An idle state grants no permission.
+  const { state = 'IDLE' } = dependencies;
+  if (state !== 'IDLE') {
+    const reason = state === 'ANALYZING' || state === 'ALERT'
+      ? 'SENTINEL_' + state : 'SENTINEL_LOCKDOWN';
+    return recordDenied(request, dependencies, reason, now);
+  }
+
   let grant;
   let connection;
   let approval = null;
