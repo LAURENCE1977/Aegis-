@@ -93,3 +93,12 @@ test('brief excludes foreign and incomplete scope even for matching owner and pr
   assert.deepEqual(brief.recentEvents.map(row => row.id), ['event-0']);
   assert.deepEqual(brief.memories.map(row => row.id), ['memory-0']);
 });
+
+test('minimum brief budget accommodates escaped workspace text without dropping trust labels', () => {
+  const brief = buildProjectBrief({ workspace: { ...workspace, name: '"'.repeat(80),
+    description: '\\'.repeat(500) }, maxChars: 1000 });
+  assert.equal(brief.budget.usedChars, JSON.stringify(brief).length);
+  assert.ok(brief.budget.usedChars <= 1000);
+  assert.equal(brief.budget.truncated, true);
+  assert.match(brief.trustBoundary, /untrusted reference/);
+});
