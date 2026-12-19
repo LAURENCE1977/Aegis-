@@ -78,6 +78,8 @@ test('offline lifecycle rejects network IPC, isolates jobs and restores the prev
   job.stage('v2');
   assert.equal(job.rollback().revision, 'v1');
   assert.equal(job.snapshot().state, 'paused');
+  assert.equal(job.receive({ jobId: 'job1', type: 'resume' }).state, 'running');
+  assert.throws(() => job.stage('v3'));
 });
 
 test('operations modes never claim availability without fresh evidence for every participant', () => {
