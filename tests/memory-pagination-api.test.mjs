@@ -141,6 +141,16 @@ test('memory pagination fails closed when more rows exist but signing secret is 
   assert.equal(response.status,503);
 });
 
+test('memory pagination returns 503 for a cursor when the signing secret is shorter than 32 bytes', async () => {
+  const db = new PaginationD1([]);
+  const response = await onRequestGet({
+    request:await authenticatedRequest('/api/memories?cursor=not-a-cursor'),
+    env:env(db,cursorSecret.slice(0,31)),
+  });
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).error,'Memory pagination is not configured.');
+});
+
 test('memory pagination preserves review and project scope in signed cursors', async () => {
   const db = new PaginationD1([
     row('candidate-a','2026-11-26T19:00:00.000Z',{status:'candidate'}),
