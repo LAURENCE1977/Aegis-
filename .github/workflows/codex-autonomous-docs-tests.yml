@@ -1,0 +1,133 @@
+name: Codex docs and tests maintenance
+
+# Dispatch from feature/production-migrations against a prepared same-repo branch.
+# Set CODEX_SAFE_PATHS to a JSON array of exact paths independently reviewed
+# as outside PR 209 and all other quarantines. Missing approval blocks dispatch.
+# Use docs/ or test/ for push CI. Re-dispatch in merge mode after CI is green.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Prepared docs/ or test/ branch
+        required: true
+        type: string
+      mode:
+        type: choice
+        default: draft-only
+        options: [draft-only, auto-merge-docs-tests]
+  # schedule disabled: maintenance requires an explicit candidate and trusted ref.
+
+permissions: {}
+concurrency:
+  group: codex-maintenance-${{ inputs.branch }}
+  cancel-in-progress: true
+
+env:
+  BASE: feature/production-migrations
+  SOURCE: ${{ inputs.branch }}
+
+jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/production-migrations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.scope.outputs.sha }}
+      paths: ${{ steps.scope.outputs.paths }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          SAFE_PATHS: ${{ vars.CODEX_SAFE_PATHS }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^(docs|test)/[a-z0-9-]+$ ]]
+          [[ ! "$SOURCE" =~ (209|115|auth|session|migration|x-aegis-tenant) ]]
+          test "$(git rev-parse "refs/remotes/origin/$BASE")" = "$GITHUB_SHA"
+          sha=$(git rev-parse --verify "refs/remotes/origin/$SOURCE^{commit}")
+          git merge-base --is-ancestor "$GITHUB_SHA" "$sha"
+          paths=$(python3 .github/scripts/docs-tests-guard.py "$GITHUB_SHA" "$sha")
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.guard.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
+
+  publish:
+    needs: [guard, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      pull-requests: write
+      # Read both kinds of GitHub CI results, including non-required checks.
+      checks: read
+      statuses: read
+    steps:
+      - name: Open or verify the maintenance PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ needs.guard.outputs.sha }}
+          PATHS_JSON: ${{ needs.guard.outputs.paths }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/feature/production-migrations"
+          test "$BASE" = feature/production-migrations
+          [[ "$SOURCE" =~ ^(docs|test)/[a-z0-9-]+$ ]]
+          jq -e 'length > 0 and all(.[]; test("^(docs|tests)/"))' <<< "$PATHS_JSON"
+          api="repos/$GH_REPO"
+          test "$(gh api "$api/git/ref/heads/$BASE" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "$api/git/ref/heads/$SOURCE" --jq .object.sha)" = "$SHA"
+          prs=$(gh api -X GET "$api/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$SOURCE")
+          title="Docs and tests maintenance ($SOURCE)"
+          if [[ $(jq length <<< "$prs") == 0 ]]; then
+            draft=true
+            if [[ "$MODE" == auto-merge-docs-tests ]]; then draft=false; fi
+            gh api "$api/pulls" -f base="$BASE" -f head="$SOURCE" -f title="$title" \
+              -f body="Verified docs and tests maintenance." -F draft="$draft" --jq .html_url
+          else
+            jq -e 'length == 1' <<< "$prs"
+          fi
+          [[ "$MODE" == auto-merge-docs-tests ]] || exit 0
+
+          pr=$(gh api -X GET "$api/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$SOURCE" \
+            | jq -er 'select(length == 1) | .[0].number | select(. != 209 and . != 115)')
+          files=$(gh api --paginate "$api/pulls/$pr/files" | jq -s 'add')
+          jq -e --argjson expected "$PATHS_JSON" '
+            (map(.filename) | sort) == $expected and
+            all(.[]; (.filename | test("^(docs|tests)/")) and
+              (.status == "added" or .status == "modified" or .status == "removed"))
+          ' <<< "$files"
+
+          # Never queue a future unverified revision. Missing or pending CI blocks merge.
+          gh pr checks "$pr" --json state | jq -e 'length > 0 and all(.[]; .state == "SUCCESS")'
+          gh api "$api/pulls/$pr" | jq -e --arg repo "$GH_REPO" --arg base "$BASE" \
+            --arg head "$SOURCE" --arg sha "$SHA" --arg baseSha "$GITHUB_SHA" \
+            --arg title "$title" --argjson paths "$PATHS_JSON" '
+            .state == "open" and .draft == false and .user.login == "github-actions[bot]" and
+            .title == $title and .body == "Verified docs and tests maintenance." and
+            .base.repo.full_name == $repo and .base.ref == $base and .base.sha == $baseSha and
+            .head.repo.full_name == $repo and .head.ref == $head and .head.sha == $sha and
+            .changed_files == ($paths | length) and .mergeable_state == "clean"
+          '
+          gh pr merge "$pr" --squash --match-head-commit "$SHA"
