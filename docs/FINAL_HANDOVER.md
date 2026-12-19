@@ -5,7 +5,7 @@
 ## Verified revisions
 
 - Web base `efe3511fc2045d999304f31aa8546105851ede15` on `feature/production-migrations`. GitHub reported successful [Node and local D1](https://github.com/LAURENCE1977/Aegis-/actions/runs/50516381562/job/155871728358), [OSV](https://github.com/LAURENCE1977/Aegis-/actions/runs/50516381892/job/155871729334) and [Pages](https://github.com/LAURENCE1977/Aegis-/runs/155871808318) checks. None of these checks cover the local branch.
-- Local web code `ea5ef2c646637da23964588b382b95752fc71a7f` on `security/native-credential-binding`. This handover follows that revision. No remote CI was requested for the local commits.
+- Local web code `1408e05afe8d0ab2f2364c5829cc9ca0abb2393c` on `security/native-credential-binding`. This handover follows that revision. No remote CI was requested for the local commits.
 - Sovereign Client upstream `44b58bd43cc15ba982ba213eb4d392f33b0bfe04` showed [three successful Dependabot checks](https://github.com/LAURENCE1977/aegis-sovereign-client/commit/44b58bd43cc15ba982ba213eb4d392f33b0bfe04/checks). The client verification used local `1b5d0936087fcc7447eebce3ba67ae346db9017e` in a temporary archive with previously installed dependencies. The client working tree was unchanged. Do not infer that the remote client contains this fix.
 
 ## Local verification
