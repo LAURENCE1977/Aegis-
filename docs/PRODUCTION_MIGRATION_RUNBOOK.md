@@ -66,6 +66,10 @@ For the Workers AI default, no third-party provider key is required. Provider-sp
 
 Keep legacy pepper material available until every credential using that version has been rehashed or reset. Verify credential counts by pepper version before retiring any old key. Never print pepper values while doing so.
 
+### Required secrets
+
+Before any cursor request, set `CURSOR_SIGNING_SECRET` in the Cloudflare Pages project to at least 32 UTF-8 bytes. If it is missing or too short, `GET /api/memories` returns HTTP 503 with "Memory pagination is not configured." when the request includes a `cursor` or the response needs a `next_cursor`.
+
 ## 3. Apply the migration chain
 
 Only after the PR is approved/merged, the production D1 binding is independently verified, the backup/bookmark is recorded and the migration window is authorised:
