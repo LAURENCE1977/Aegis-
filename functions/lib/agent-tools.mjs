@@ -111,6 +111,7 @@ function parseArguments(name, argumentsText) {
 export async function executeAgentToolCall({
   name,
   argumentsText,
+  sentinelState,
   db,
   principalId = 'owner',
   fetchImpl = fetch,
@@ -139,6 +140,7 @@ export async function executeAgentToolCall({
       now,
     }, createSentinelDependencies({
       db,
+      state: sentinelState,
       clock: () => now,
       adapters: createBuiltinAdapterRegistry({ fetchImpl }),
     }));

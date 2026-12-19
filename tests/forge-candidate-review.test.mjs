@@ -104,3 +104,20 @@ test('Forge candidate review is owner-scoped and terminal candidates cannot be r
     licenceAttested:true,expectedUpdatedAt:created.candidate.updatedAt,
   }),null);
 });
+
+test('ordinary owner attestation cannot release restricted sources for reuse', async () => {
+  for (const [repo, licenseSpdx] of [['repo', 'AGPL-3.0-only'], ['GODM0D3', 'MIT'],
+    ['Locally-Uncensored', 'MIT'], ['open-webui', 'MIT']]) {
+    const db = new ReviewD1();
+    const { candidate } = await createForgeCandidate(db, 'owner', {
+      ...source, licenseSpdx, fullName: 'example/' + repo, sourceUrl: 'https://github.com/example/' + repo,
+    });
+    await assert.rejects(updateForgeCandidateReview(db, 'owner', candidate.id, {
+      licenceReview: 'verified', decision: 'reuse', status: 'approved', licenceAttested: true,
+      licenceEvidenceUrl: candidate.sourceUrl + '/blob/review/LICENSE',
+      reviewNote: 'Ordinary review only', expectedUpdatedAt: candidate.updatedAt,
+    }), /separate/i);
+    assert.equal(db.rows.get(candidate.id).status, 'inspected');
+    assert.equal(db.events.length, 1);
+  }
+});

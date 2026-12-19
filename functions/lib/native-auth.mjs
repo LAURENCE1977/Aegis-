@@ -126,18 +126,18 @@ export async function issueOneTimeCode(db, { challengeId, credentialId, principa
 }
 
 export async function exchangeCodeForToken(db, code, now = Date.now()) {
-  await ensureNativeAuthSchema(db);
-  if (typeof code !== "string" || code.length < 16 || code.length > 256) return null;
-  const row = await db.prepare(
-    "UPDATE native_auth_codes SET consumed_at = ? WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING credential_id, principal_id"
-  ).bind(iso(now), await sha256Hex(code), iso(now)).first();
+  const row = await consumeOneTimeCode(db, code, now);
   if (!row) return null;
 
   const token = BEARER_PREFIX + randomToken(32);
   const id = crypto.randomUUID();
-  await db.prepare(
-    "INSERT INTO native_auth_sessions (id, token_hash, principal_id, credential_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)"
-  ).bind(id, await sha256Hex(token), row.principal_id, row.credential_id, iso(now), iso(now + ACCESS_TOKEN_TTL_MS)).run();
+  // A revocation can race code consumption. Check again in the insert itself.
+  const inserted = await db.prepare(
+    `INSERT INTO native_auth_sessions (id, token_hash, principal_id, credential_id, created_at, expires_at)
+     SELECT ?, ?, principal_id, id, ?, ? FROM native_passkey_credentials
+     WHERE id = ? AND principal_id = ? AND revoked_at IS NULL RETURNING id`
+  ).bind(id, await sha256Hex(token), iso(now), iso(now + ACCESS_TOKEN_TTL_MS), row.credential_id, row.principal_id).first();
+  if (!inserted) return null;
   return { accessToken: token, tokenType: "Bearer", expiresIn: ACCESS_TOKEN_TTL_MS / 1000, sessionId: id };
 }
 
@@ -151,8 +151,11 @@ export async function verifyBearerToken(db, token, now = Date.now()) {
   await ensureNativeAuthSchema(db);
   if (typeof token !== "string") return null;
   const row = await db.prepare(
-    "SELECT id, principal_id, credential_id, expires_at FROM native_auth_sessions WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?"
-  ).bind(await sha256Hex(token), iso(now)).first();
+    `SELECT s.id, s.principal_id, s.credential_id, s.expires_at FROM native_auth_sessions AS s
+     JOIN native_passkey_credentials AS c ON c.id = s.credential_id AND c.principal_id = s.principal_id
+     WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
+       AND c.revoked_at IS NULL AND s.principal_id = ?`
+  ).bind(await sha256Hex(token), iso(now), NATIVE_PRINCIPAL_ID).first();
   return row ? { sessionId: row.id, principalId: row.principal_id, credentialId: row.credential_id, expiresAt: row.expires_at } : null;
 }
 
@@ -199,11 +202,16 @@ export async function registerCredential(db, { credentialId, publicKey, label, s
   return { ok: true };
 }
 
-// Burns a one-time code without minting a bearer session (used for browser passkey sign-in).
+// Both exchange paths must consume the same single-use code atomically.
 export async function consumeOneTimeCode(db, code, now = Date.now()) {
-  await ensureNativeAuthSchema(db);
   if (typeof code !== "string" || code.length < 16 || code.length > 256) return null;
+  await ensureNativeAuthSchema(db);
   return db.prepare(
-    "UPDATE native_auth_codes SET consumed_at = ? WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING principal_id"
-  ).bind(iso(now), await sha256Hex(code), iso(now)).first();
+    `UPDATE native_auth_codes SET consumed_at = ?
+     WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ? AND principal_id = ?
+       AND EXISTS (SELECT 1 FROM native_passkey_credentials AS c
+                   WHERE c.id = native_auth_codes.credential_id
+                     AND c.principal_id = native_auth_codes.principal_id AND c.revoked_at IS NULL)
+     RETURNING principal_id, credential_id`
+  ).bind(iso(now), await sha256Hex(code), iso(now), NATIVE_PRINCIPAL_ID).first();
 }

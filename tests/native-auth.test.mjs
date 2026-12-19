@@ -137,3 +137,18 @@ test('a database with only migration 0001 is upgraded in place and re-running is
   await ensureNativeAuthSchema(db);
   assert.ok(sqlite.prepare("SELECT 1 FROM pragma_table_info('native_auth_challenges') WHERE name = 'purpose'").get());
 });
+
+test('bearer verification requires the original passkey to remain active and bound', async () => {
+  for (const change of ["revoked_at = CURRENT_TIMESTAMP", "principal_id = 'other'"]) {
+    const db = d1();
+    const ch = await createChallenge(db, now);
+    await consumeChallenge(db, ch.challengeId, now);
+    const { code } = await issueOneTimeCode(db, {
+      challengeId: ch.challengeId, credentialId: 'cred-1', principalId: 'owner',
+    }, now);
+    const { accessToken } = await exchangeCodeForToken(db, code, now);
+    assert.ok(await verifyBearerToken(db, accessToken, now));
+    db.sqlite.exec("UPDATE native_passkey_credentials SET " + change + " WHERE id = 'cred-1'");
+    assert.equal(await verifyBearerToken(db, accessToken, now + 1), null);
+  }
+});

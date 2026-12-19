@@ -302,6 +302,7 @@ function createStreamingAgUiResponse(modelStream, { threadId, runId, startEvents
             const toolResult = await executeAgentToolCall({
               name: call.function.name,
               argumentsText: call.function.arguments,
+              sentinelState: toolContext.env.AEGIS_SENTINEL_STATE,
               db: toolContext.db,
               principalId: "owner",
               fetchImpl: toolContext.fetchImpl,

@@ -223,3 +223,15 @@ test('fails closed when the atomic rate-limit store is unavailable', async () =>
   assert.equal(h.calls.execute, 0);
   assert.equal(h.events[0].reasonCode, 'RATE_LIMIT_STORE_UNAVAILABLE');
 });
+
+test('only trusted idle state permits policy evaluation, even when an agent claims idle', async () => {
+  for (const state of ['ANALYZING', 'ALERT', 'LOCKDOWN', 'unexpected', null]) {
+    const h = harness({ state });
+    const result = await runSentinelInvocation({ ...request, state: 'IDLE' }, h.dependencies);
+    assert.equal(result.allowed, false);
+    assert.equal(result.reasonCode, state === 'ANALYZING' ? 'SENTINEL_ANALYZING'
+      : state === 'ALERT' ? 'SENTINEL_ALERT' : 'SENTINEL_LOCKDOWN');
+    assert.equal(h.events[0].reasonCode, result.reasonCode);
+    assert.deepEqual(h.calls, { execute: 0, consume: 0, reserve: 0 });
+  }
+});

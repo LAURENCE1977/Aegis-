@@ -215,6 +215,14 @@ export async function updateForgeCandidateReview(db, ownerId, id, review, now = 
   if (!existingRow || ['archived', 'rejected'].includes(existingRow.status)) return null;
   if (existingRow.updated_at !== review.expectedUpdatedAt) throw new ForgeCandidateConflictError();
 
+  // These sources need a separate licence or branding decision outside the normal review flow.
+  const sourceKey = existingRow.source_url.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const held = /agpl|affero/i.test(existingRow.licence_identifier) ||
+    ['godm0d3', 'locallyuncensored', 'openwebui'].some(name => sourceKey.includes(name));
+  if (held && (review.status === 'approved' || ['reuse', 'adapt', 'combine'].includes(review.decision))) {
+    throw new TypeError('Separate licence and branding review required');
+  }
+
   let metadata;
   try { metadata = JSON.parse(existingRow.metadata_json); }
   catch { throw new TypeError('Stored Forge candidate metadata is corrupt'); }

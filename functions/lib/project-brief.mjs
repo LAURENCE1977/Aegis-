@@ -41,11 +41,14 @@ export function buildProjectBrief({
     throw new TypeError('Invalid Project Space brief input');
   }
 
+  // Never let a repository mix-up broaden the scope of a derived brief.
+  const sameScope = row => row && row.ownerId === workspace.ownerId &&
+    row.principalId === workspace.principalId && row.tenantId === workspace.tenantId;
   const eligibleMemories = memories.filter((memory) =>
-    memory && memory.ownerId === workspace.ownerId &&
+    sameScope(memory) &&
     memory.projectId === workspace.id &&
     memory.status === 'accepted' &&
-    memory.sensitivity !== 'restricted' &&
+    ['public', 'internal', 'private'].includes(memory.sensitivity) &&
     (memory.expiresAt === null || memory.expiresAt === undefined ||
       (validTimestamp(memory.expiresAt) && Date.parse(memory.expiresAt) > now)) &&
     typeof memory.content === 'string' &&
@@ -58,7 +61,7 @@ export function buildProjectBrief({
   );
 
   const eligibleEvents = events.filter((event) =>
-    event && event.ownerId === workspace.ownerId &&
+    sameScope(event) &&
     event.workspaceId === workspace.id &&
     validId(event.id) && typeof event.type === 'string' &&
     typeof event.summary === 'string' && event.summary.trim() &&
@@ -90,6 +93,24 @@ export function buildProjectBrief({
 
   // Reserve room for final budget counters and serialization metadata.
   const selectionBudget = maxChars - 160;
+  // Count JSON escapes as well as text length. Trim the goal first and
+  // preserve the scope, trust boundary and budget fields at every size.
+  let headerTruncated = workspace.description.trim().length > brief.goal.length ||
+    workspace.name.trim().length > brief.workspace.name.length;
+  for (const [target, key] of [[brief, 'goal'], [brief.workspace, 'name']]) {
+    if (measure(brief) <= selectionBudget) break;
+    const chars = Array.from(target[key]);
+    let low = 0;
+    let high = chars.length;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      target[key] = chars.slice(0, mid).join('');
+      if (measure(brief) <= selectionBudget) low = mid;
+      else high = mid - 1;
+    }
+    target[key] = chars.slice(0, low).join('');
+    headerTruncated = true;
+  }
   let memoryContentTruncated = false;
   for (const memory of eligibleMemories) {
     const rawContent = memory.content.trim();
@@ -148,12 +169,16 @@ export function buildProjectBrief({
 
   brief.budget.omittedMemories += memories.length - eligibleMemories.length;
   brief.budget.omittedEvents += events.length - eligibleEvents.length;
-  brief.budget.truncated = brief.budget.omittedMemories > 0 ||
+  brief.budget.truncated = headerTruncated || brief.budget.omittedMemories > 0 ||
     brief.budget.omittedEvents > 0 || memoryContentTruncated;
 
-  brief.budget.usedChars = measure(brief);
-  brief.budget.estimatedTokens = Math.ceil(brief.budget.usedChars / 4);
-  brief.budget.usedChars = measure(brief);
+  // Both counters affect the serialized length when a digit boundary changes.
+  let length = measure(brief);
+  while (length !== brief.budget.usedChars) {
+    brief.budget.usedChars = length;
+    brief.budget.estimatedTokens = Math.ceil(length / 4);
+    length = measure(brief);
+  }
   if (brief.budget.usedChars > maxChars) {
     throw new Error('Project Space brief exceeded its output budget');
   }

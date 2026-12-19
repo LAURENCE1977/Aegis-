@@ -72,6 +72,7 @@ export async function onRequestPost({ request, env, fetchImpl = fetch }) {
       input,
       now,
     }, createSentinelDependencies({
+      state: env.AEGIS_SENTINEL_STATE,
       db: env.AEGIS_DB,
       adapters: createBuiltinAdapterRegistry({ fetchImpl }),
     }));
