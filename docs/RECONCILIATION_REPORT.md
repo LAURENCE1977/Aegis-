@@ -17,7 +17,7 @@ The owner authorized Phase 2 offline hardening with inventory deferred. The supp
 
 ## In development
 
-- Client `src/lib/session.ts` wires a TypeScript token vault into `src/lib/api.ts`, which builds bearer headers. Volatile storage still permits renderer access. The Rust entry point registers no credential broker. Keep real sign-in disconnected until native-only token handling, origin restrictions, revocation, expiry and renderer isolation have device evidence.
+- At the reviewed upstream client SHA, `src/lib/session.ts` wires a TypeScript token vault into `src/lib/api.ts`, which builds bearer headers. Volatile storage still permits renderer access. The Rust entry point registers no credential broker. Local client commit `1b5d0936087fcc7447eebce3ba67ae346db9017e` disables the renderer transport and removes the vault. This is not an upstream release. Keep real sign-in disconnected until native-only token handling, origin restrictions, revocation, expiry and renderer isolation have device evidence.
 - Web `functions/lib/native-auth.mjs` includes automatic schema initialization. Do not probe production auth to infer database state. Review initialization against migration governance in isolation first.
 - Existing specifications cover memory cursor pagination, Project Spaces, untrusted briefs (1,000–12,000 characters), provider routing, Sentinel, Forge and runtime recovery. See `PHASE_3_2_0_MEMORY_CURSOR_PAGINATION.md`, `AEGIS_PROJECT_SPACES.md`, `AEGIS_PROJECT_BRIEFS.md`, `AEGIS_MODEL_PROVIDERS.md`, `AEGIS_SENTINEL_RUNTIME_COMPOSITION.md`, `AEGIS_FORGE.md` and `AEGIS_RUNTIME.md`. Their presence establishes design intent only.
 
@@ -31,7 +31,7 @@ The owner authorized Phase 2 offline hardening with inventory deferred. The supp
 | aegis-jobs and aegis-jobs-dlq | workers/runtime/wrangler.toml.example declares queues and a separate aegis-runtime database | Worker version, producer, consumer, retry, DLQ and cron settings. Confirm intended DB separation before enabling delivery. |
 | Workers AI and spending | AEGIS_FREE_TIER_LEDGER.md describes metadata only | Current plan, available quotas and overage controls before any call |
 
-No authenticated Cloudflare inventory connection was available. A successful Pages check cannot identify the active production deployment or verify a £0 ceiling. The supplied placeholder contained no inventory records. Keep all live entries pending until a redacted export is attached and reviewed. No paid service was enabled.
+Read-only discovery returned HTTP 403 for the Cloudflare account-list request. No authenticated API integration or local CLI profile was available. Resource queries could not proceed. No identifiers or account metadata were logged. All five resources remain **Pending/Unverified**. A successful Pages check cannot identify the active production deployment or verify a £0 ceiling. The supplied placeholder contained no inventory records. Keep all live entries pending until a redacted export is attached and reviewed. No paid service was enabled.
 
 ## Quarantined
 
