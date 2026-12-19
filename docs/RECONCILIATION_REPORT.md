@@ -1,6 +1,8 @@
 # Project 2070 — Phase 1 reconciliation
 
-**Blocked at Phase 1.** The migration branch and the supplied web baseline have diverged. No deployment, promotion, account mutation or production rollback was performed. This review uses the owner's phase outline. The consolidated 2026-12-16 PDF was absent from the workspace and checked-out repositories. The November 15 handover in `docs/AEGIS_MASTER_BLUEPRINT.md` predates it.
+**Phase 1 desk review finalized. Cloudflare live inventory is Pending.** This revision reconciles commit `f196fb61d605fe246c47827c7958f86b943b9a9e`. Its checks describe the snapshots below. No deployment, promotion, billing change or production rollback was performed.
+
+The owner authorized Phase 2 offline hardening with inventory deferred. The supplied Project 2070 outline identifies the December 16, 2026 consolidated Master Build Blueprint. The PDF itself was unavailable for direct comparison. The November 15 repository handover is older. Full PDF alignment and live deployment readiness remain unverified.
 
 ## Verified
 
@@ -19,7 +21,7 @@
 - Web `functions/lib/native-auth.mjs` includes automatic schema initialization. Do not probe production auth to infer database state. Review initialization against migration governance in isolation first.
 - Existing specifications cover memory cursor pagination, Project Spaces, untrusted briefs (1,000–12,000 characters), provider routing, Sentinel, Forge and runtime recovery. See `PHASE_3_2_0_MEMORY_CURSOR_PAGINATION.md`, `AEGIS_PROJECT_SPACES.md`, `AEGIS_PROJECT_BRIEFS.md`, `AEGIS_MODEL_PROVIDERS.md`, `AEGIS_SENTINEL_RUNTIME_COMPOSITION.md`, `AEGIS_FORGE.md` and `AEGIS_RUNTIME.md`. Their presence establishes design intent only.
 
-## Missing evidence and owner gates
+## Pending Cloudflare live inventory and owner gates
 
 | Resource | Repository evidence | Required read-only evidence |
 | --- | --- | --- |
@@ -29,7 +31,7 @@
 | aegis-jobs and aegis-jobs-dlq | workers/runtime/wrangler.toml.example declares queues and a separate aegis-runtime database | Worker version, producer, consumer, retry, DLQ and cron settings. Confirm intended DB separation before enabling delivery. |
 | Workers AI and spending | AEGIS_FREE_TIER_LEDGER.md describes metadata only | Current plan, available quotas and overage controls before any call |
 
-No authenticated Cloudflare inventory connection was available. A successful Pages check cannot identify the active production deployment or verify a £0 ceiling. Supply a redacted inventory export or read-only integration, never tokens in chat. No paid service was enabled.
+No authenticated Cloudflare inventory connection was available. A successful Pages check cannot identify the active production deployment or verify a £0 ceiling. The supplied placeholder contained no inventory records. Keep all live entries pending until a redacted export is attached and reviewed. No paid service was enabled.
 
 ## Quarantined
 
@@ -37,6 +39,6 @@ ODIN 0018 remains under Terminal Specification Hold and Zero-Execution Protocol.
 
 ## Rollback and planned work
 
-This change adds only this report. Revert its isolated commit to restore the reviewed tree. Preserve the two web references and the client SHA above. They are source recovery points only. Before a production change, capture the active Pages and worker versions, database restore point, queue backlog and consistent bindings. Rehearse restoration against an isolated copy, verify read and write behavior and duplicate-delivery handling, and obtain owner authorization before live rollback. Do not replay a queue or run schema changes as part of this review.
+The report is the only changed path. Reverting this revision restores the original report. Reverting f196fb6 next restores the original reviewed tree. Preserve the two web references and the client SHA above. They are source recovery points only. Before a production change, capture the active Pages and worker versions, database restore point, queue backlog and consistent bindings. Rehearse restoration against an isolated copy, verify read and write behavior and duplicate-delivery handling, and obtain owner authorization before live rollback. Do not replay a queue or run schema changes as part of this review.
 
-Phases 2–14 remain planned. Reconcile the consolidated PDF and resource evidence first. Then verify native isolation and contract compatibility before connecting any real credentials. No release or final handover is certified.
+Phase 2 may proceed offline with regression tests and fail-closed renderer isolation. Real authentication remains disabled pending verified native custody, contract compatibility and owner review. Phases 3–14 remain planned. No release or final handover is certified.
