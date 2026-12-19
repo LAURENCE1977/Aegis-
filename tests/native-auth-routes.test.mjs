@@ -142,3 +142,68 @@ test('browser-session trades a verified one-time code for a cookie once, same-or
   assert.equal(env.AEGIS_DB.sqlite.prepare('SELECT principal_id, tenant_id FROM auth_sessions').get().principal_id, 'usr-root');
   assert.equal((await call(code)).status, 401);
 });
+
+async function verifiedCode(env, pair) {
+  const ch = await newChallenge(env);
+  const response = await verify(env, ch.challengeId, {
+    credentialId: 'cred-1', assertion: await assertion(pair, ch.challenge),
+  });
+  assert.equal(response.status, 200);
+  return (await response.json()).code;
+}
+
+test('native exchange rejects browser and mixed credentials before consuming the code', async () => {
+  const { env, pair } = await setup();
+  const code = await verifiedCode(env, pair);
+  for (const headers of [
+    { Origin: 'https://x' }, { Origin: 'null' }, { 'Sec-Fetch-Mode': 'cors' },
+    { Cookie: 'example=1' }, { Authorization: 'Bearer invalid' },
+  ]) {
+    const response = await tokenPost({ request: post({ code }, headers), env });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.has('Set-Cookie'), false);
+    assert.deepEqual(await response.json(), { error: 'Native exchange unavailable.' });
+  }
+  assert.equal((await tokenPost({ request: post({ code }), env })).status, 200);
+});
+
+test('revocation between verification and exchange blocks bearer and browser sessions', async () => {
+  const { env, pair } = await setup();
+  const code = await verifiedCode(env, pair);
+  env.AEGIS_DB.sqlite.exec("UPDATE native_passkey_credentials SET revoked_at = CURRENT_TIMESTAMP");
+  env.AEGIS_PASSWORD = 'p'.repeat(14);
+  env.AEGIS_SESSION_SECRET = 's'.repeat(40);
+  const browser = await browserSessionPost({ request: post({ code }, { Origin: 'https://x' }), env });
+  assert.equal(browser.status, 401);
+  assert.equal(browser.headers.has('Set-Cookie'), false);
+  assert.equal((await tokenPost({ request: post({ code }), env })).status, 401);
+  assert.equal(env.AEGIS_DB.sqlite.prepare('SELECT COUNT(*) AS n FROM native_auth_sessions').get().n, 0);
+});
+
+for (const browser of [false, true]) {
+  test('revocation during code consumption blocks ' + (browser ? 'cookie' : 'bearer') + ' creation', async () => {
+    const { env, pair } = await setup();
+    const code = await verifiedCode(env, pair);
+    const { sqlite } = env.AEGIS_DB;
+    sqlite.exec(`CREATE TRIGGER revoke_after_exchange AFTER UPDATE OF consumed_at ON native_auth_codes
+      BEGIN UPDATE native_passkey_credentials SET revoked_at = CURRENT_TIMESTAMP WHERE id = NEW.credential_id; END`);
+    env.AEGIS_PASSWORD = 'p'.repeat(14);
+    env.AEGIS_SESSION_SECRET = 's'.repeat(40);
+    const result = browser
+      ? await browserSessionPost({ request: post({ code }, { Origin: 'https://x' }), env })
+      : await tokenPost({ request: post({ code }), env });
+    assert.equal(result.status, 401);
+    assert.equal(result.headers.has('Set-Cookie'), false);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM native_auth_sessions').get().n, 0);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM auth_sessions').get().n, 0);
+  });
+}
+
+test('native exchange returns a generic failure when storage is unavailable', async () => {
+  const env = { AEGIS_DB: { prepare() { throw new Error('internal storage detail'); } } };
+  const response = await tokenPost({ request: post({ code: 'x'.repeat(32) }), env });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'Native exchange unavailable.' });
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+});
