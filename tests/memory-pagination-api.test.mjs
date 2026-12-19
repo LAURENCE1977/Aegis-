@@ -122,6 +122,18 @@ test('memory pagination rejects a cursor replayed across principals before readi
   assert.equal(db.memoryReads,readsBefore);
 });
 
+test('memory relevance search without a cursor returns no next page', async () => {
+  const db = new PaginationD1(Array.from({ length: 21 }, (_, i) => row('memory-' + i)));
+  const response = await onRequestGet({
+    request:await authenticatedRequest('/api/memories?q=memory'),
+    env:env(db),
+  });
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.equal(body.next_cursor,null);
+  assert.equal(body.has_more,false);
+});
+
 test('memory pagination rejects cursor use with relevance search before reading memories', async () => {
   const db = new PaginationD1([row('memory-a'),row('memory-b')]);
   const response = await onRequestGet({
