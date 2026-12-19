@@ -80,3 +80,16 @@ test('reports truncation when a single accepted memory exceeds the per-item text
   assert.equal(brief.memories[0].content.length, 1200);
   assert.equal(brief.budget.truncated, true);
 });
+
+test('brief excludes foreign and incomplete scope even for matching owner and project', () => {
+  const scope = { principalId: 'alice', tenantId: 'alpha' };
+  const rows = [scope, { ...scope, principalId: 'bob' }, { ...scope, tenantId: 'beta' }, {}];
+  const brief = buildProjectBrief({
+    workspace: { ...workspace, ...scope },
+    events: rows.map((row, i) => event({ ...row, id: 'event-' + i })),
+    memories: [...rows.map((row, i) => memory({ ...row, id: 'memory-' + i })),
+      memory({ ...scope, sensitivity: 'unknown' })],
+  });
+  assert.deepEqual(brief.recentEvents.map(row => row.id), ['event-0']);
+  assert.deepEqual(brief.memories.map(row => row.id), ['memory-0']);
+});

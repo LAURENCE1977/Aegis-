@@ -41,11 +41,14 @@ export function buildProjectBrief({
     throw new TypeError('Invalid Project Space brief input');
   }
 
+  // Never let a repository mix-up broaden the scope of a derived brief.
+  const sameScope = row => row && row.ownerId === workspace.ownerId &&
+    row.principalId === workspace.principalId && row.tenantId === workspace.tenantId;
   const eligibleMemories = memories.filter((memory) =>
-    memory && memory.ownerId === workspace.ownerId &&
+    sameScope(memory) &&
     memory.projectId === workspace.id &&
     memory.status === 'accepted' &&
-    memory.sensitivity !== 'restricted' &&
+    ['public', 'internal', 'private'].includes(memory.sensitivity) &&
     (memory.expiresAt === null || memory.expiresAt === undefined ||
       (validTimestamp(memory.expiresAt) && Date.parse(memory.expiresAt) > now)) &&
     typeof memory.content === 'string' &&
@@ -58,7 +61,7 @@ export function buildProjectBrief({
   );
 
   const eligibleEvents = events.filter((event) =>
-    event && event.ownerId === workspace.ownerId &&
+    sameScope(event) &&
     event.workspaceId === workspace.id &&
     validId(event.id) && typeof event.type === 'string' &&
     typeof event.summary === 'string' && event.summary.trim() &&
